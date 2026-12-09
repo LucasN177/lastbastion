@@ -1,6 +1,8 @@
 import type Phaser from 'phaser';
 import type { Enemy } from '../core/game';
-import type { AbilityId, EnemyTypeId, TowerTypeId } from '../core/types';
+import { ERAS, type EraId } from '../config/eras';
+import type { AbilityId, BuildingId, DamageType, EnemyTypeId, ProjectileStyle, TowerTypeId } from '../core/types';
+import { SIGNAL } from './theme';
 
 /** Draws a tower icon centred on (x, y). Used on the map and in menus. */
 export function drawTower(g: Phaser.GameObjects.Graphics, id: TowerTypeId, x: number, y: number, scale = 1): void {
@@ -133,10 +135,14 @@ export function drawSoldier(g: Phaser.GameObjects.Graphics, kind: TowerTypeId, x
       g.fillStyle(0x8c8c9c).fillRect(x - 5, y - 6, 10, 4);
       g.lineStyle(2, 0xe0e0e0).lineBetween(x + 7, y + 4, x + 13, y - 10);
   }
-  if (hpRatio < 1) {
-    g.fillStyle(0x000000, 0.7).fillRect(x - 11, y - r - 8, 22, 4);
-    g.fillStyle(0x64b5f6).fillRect(x - 10, y - r - 7, 20 * Math.max(0, hpRatio), 2);
-  }
+  drawSoldierHealth(g, x, y, hpRatio);
+}
+
+/** The small health bar above a wounded soldier. */
+export function drawSoldierHealth(g: Phaser.GameObjects.Graphics, x: number, y: number, hpRatio: number): void {
+  if (hpRatio >= 1) return;
+  g.fillStyle(SIGNAL.shadow, 0.7).fillRect(x - 11, y - 17, 22, 4);
+  g.fillStyle(SIGNAL.team).fillRect(x - 10, y - 16, 20 * Math.max(0, hpRatio), 2);
 }
 
 /** A small banner marking a rally point. */
@@ -260,5 +266,312 @@ export function drawEnemy(g: Phaser.GameObjects.Graphics, enemy: Enemy): void {
     const ratio = Math.max(0, enemy.hp / enemy.type.hp);
     g.fillStyle(0x000000, 0.7).fillRect(x - w / 2, y - r - 12, w, 6);
     g.fillStyle(ratio > 0.5 ? 0x81c784 : ratio > 0.25 ? 0xffd54f : 0xe57373).fillRect(x - w / 2 + 1, y - r - 11, (w - 2) * ratio, 4);
+  }
+}
+
+/**
+ * Art palette for effects and map details. Material colours belong to the
+ * art, not to the UI tokens; sprites will replace most of them.
+ */
+export const ART = {
+  dust: 0x9b7a4d,
+  pebble: 0x6f6a60,
+  rock: 0x8a8378,
+  ash: 0xd7ccc8,
+  iron: 0x9e9e9e,
+  flame: 0xf28c28,
+  ember: 0xffd54f,
+  soldierDown: 0x90a4ae,
+  baseMarker: 0x5d3a1a,
+} as const;
+
+/** Particle colours of an impact, by damage type. */
+export const IMPACT_COLORS: Record<DamageType, number[]> = {
+  blunt: [0x8a8378, 0xb0a898],
+  pierce: [0xd7c9a8, 0x9c8b6e],
+  fire: [0xffd54f, 0xf28c28, 0xe25822],
+};
+
+/** A projectile in flight, pointing at its target. */
+export function drawProjectile(
+  g: Phaser.GameObjects.Graphics,
+  style: ProjectileStyle,
+  p: { x: number; y: number; tx: number; ty: number },
+): void {
+  const angle = Math.atan2(p.ty - p.y, p.tx - p.x);
+  switch (style) {
+    case 'spear':
+      g.lineStyle(3, 0xd7c9a8).lineBetween(p.x - Math.cos(angle) * 22, p.y - Math.sin(angle) * 22, p.x, p.y);
+      break;
+    case 'fire':
+      g.fillStyle(0xe25822, 0.35).fillCircle(p.x, p.y, 11);
+      g.fillStyle(0xffd54f).fillCircle(p.x, p.y, 6);
+      break;
+    case 'arrow':
+    case 'bolt': {
+      const bolt = style === 'bolt';
+      const length = bolt ? 16 : 20;
+      g.lineStyle(bolt ? 4 : 2, bolt ? 0x5c5c66 : 0xd7c9a8);
+      g.lineBetween(p.x - Math.cos(angle) * length, p.y - Math.sin(angle) * length, p.x, p.y);
+      break;
+    }
+    case 'boulder':
+      g.fillStyle(0x000000, 0.25).fillCircle(p.x + 4, p.y + 6, 9);
+      g.fillStyle(0x7d7468).fillCircle(p.x, p.y, 9);
+      g.fillStyle(0x9c9488).fillCircle(p.x - 3, p.y - 3, 4);
+      break;
+    default:
+      g.fillStyle(0x6f6a60).fillCircle(p.x, p.y, 5);
+  }
+}
+
+/** Stars for stunned and a flame for burning enemies; `now` in seconds animates them. */
+export function drawEnemyStatus(g: Phaser.GameObjects.Graphics, enemy: Enemy, now: number): void {
+  const r = enemy.type.radius;
+  if (enemy.stunLeft > 0) {
+    for (let k = 0; k < 3; k++) {
+      const a = now * 5 + (k * Math.PI * 2) / 3;
+      g.fillStyle(SIGNAL.stun).fillCircle(enemy.x + Math.cos(a) * r * 0.8, enemy.y - r - 6 + Math.sin(a) * 3, 2.5);
+    }
+  }
+  if (enemy.burn) {
+    const flicker = Math.sin(now * 20 + enemy.id) * 3;
+    g.fillStyle(SIGNAL.fire, 0.9).fillTriangle(enemy.x - 6, enemy.y - r * 0.3, enemy.x + 6, enemy.y - r * 0.3, enemy.x, enemy.y - r - 8 - flicker);
+    g.fillStyle(SIGNAL.stun, 0.9).fillTriangle(enemy.x - 3, enemy.y - r * 0.3, enemy.x + 3, enemy.y - r * 0.3, enemy.x, enemy.y - r - flicker);
+  }
+}
+
+/** The iron grid of the portcullis ability, `size` wide, centred on (x, y). */
+export function drawPortcullis(g: Phaser.GameObjects.Graphics, x: number, y: number, size: number): void {
+  g.lineStyle(7, 0x5d5d5d);
+  for (let i = 0; i <= 5; i++) {
+    const offset = -size / 2 + (size / 5) * i;
+    g.lineBetween(x + offset, y - size / 2, x + offset, y + size / 2);
+    g.lineBetween(x - size / 2, y + offset, x + size / 2, y + offset);
+  }
+}
+
+/** The bastion at the end of the route, centred on its gate; looks different in every era. */
+export function drawBase(g: Phaser.GameObjects.Graphics, era: EraId): void {
+  switch (era) {
+    case 'stone':
+      g.fillStyle(0x5d3a1a).fillRect(-55, -50, 110, 90);
+      g.fillStyle(0x8d6236);
+      for (let i = 0; i < 7; i++) g.fillTriangle(-55 + i * 16, -50, -47 + i * 16, -72, -39 + i * 16, -50);
+      g.fillStyle(0x2b1d10).fillRect(-16, 4, 32, 36);
+      g.fillStyle(0xe25822).fillCircle(30, -20, 6);
+      break;
+    case 'bronze':
+      // Mud-brick walls with a flat-roofed tower.
+      g.fillStyle(0xb08850).fillRect(-58, -40, 116, 80);
+      g.fillStyle(0xc9a66b).fillRect(-58, -48, 116, 10);
+      g.fillStyle(0xb08850).fillRect(10, -80, 40, 42);
+      g.fillStyle(0xc9a66b).fillRect(6, -86, 48, 8);
+      g.fillStyle(0x3a2a1c).fillRect(-16, 2, 32, 38).fillRect(24, -70, 12, 14);
+      g.fillStyle(0xcd7f32).fillRect(-30, -30, 10, 10).fillRect(-50, -30, 10, 10);
+      break;
+    default:
+      // Stone keep with battlements and a banner.
+      g.fillStyle(0x6a665e).fillRect(-60, -46, 120, 86);
+      g.fillStyle(0x8f8a80).fillRect(-54, -40, 108, 74);
+      g.fillStyle(0x6a665e);
+      for (let i = 0; i < 6; i++) g.fillRect(-60 + i * 22, -58, 14, 14);
+      g.fillStyle(0x2b1d10).fillRoundedRect(-16, 0, 32, 40, { tl: 16, tr: 16, bl: 0, br: 0 });
+      g.lineStyle(3, 0x4a2f15).lineBetween(40, -58, 40, -96);
+      g.fillStyle(0xb71c1c).fillTriangle(40, -96, 66, -88, 40, -80);
+      break;
+  }
+}
+
+/** Stone age: wooden stakes, hide tents, a thatched stall. */
+function drawStoneBuilding(g: Phaser.GameObjects.Graphics, id: BuildingId, x: number, y: number): void {
+  switch (id) {
+    case 'palisade':
+      for (let i = 0; i < 7; i++) {
+        const px = x - 60 + i * 20;
+        g.fillStyle(i % 2 ? 0x8d6236 : 0x7a522c).fillRect(px - 8, y - 30, 16, 60);
+        g.fillTriangle(px - 8, y - 30, px + 8, y - 30, px, y - 46);
+      }
+      g.fillStyle(0x4a2f15).fillRect(x - 70, y - 4, 140, 8);
+      break;
+    case 'smithy':
+      g.fillStyle(0x5d3a1a).fillRect(x - 60, y + 14, 120, 20);
+      g.fillStyle(0x6f6a60).fillRect(x - 40, y - 10, 80, 26);
+      g.fillStyle(0x8a8378).fillTriangle(x - 40, y - 10, x - 66, y - 10, x - 40, y + 4);
+      g.fillStyle(0xe25822).fillCircle(x + 50, y - 24, 10);
+      g.fillStyle(0xffd54f).fillCircle(x + 50, y - 26, 5);
+      g.lineStyle(6, 0x8d6236).lineBetween(x - 10, y - 46, x + 18, y - 18);
+      g.fillStyle(0x6f6a60).fillRect(x - 22, y - 56, 24, 14);
+      break;
+    case 'barracks':
+      // Hide tents around a fire.
+      for (const dx of [-44, 44]) {
+        g.fillStyle(0x6d4c2a).fillTriangle(x + dx - 28, y + 30, x + dx + 28, y + 30, x + dx, y - 22);
+        g.fillStyle(0x2b1d10).fillTriangle(x + dx - 7, y + 30, x + dx + 7, y + 30, x + dx, y + 12);
+      }
+      g.fillStyle(0x5d3a1a).fillRect(x - 12, y + 24, 24, 6);
+      g.fillStyle(0xe25822).fillTriangle(x - 9, y + 24, x + 9, y + 24, x, y + 4);
+      g.fillStyle(0xffd54f).fillTriangle(x - 4, y + 24, x + 4, y + 24, x, y + 12);
+      g.lineStyle(3, 0x5d3a1a).lineBetween(x - 4, y - 40, x - 4, y - 10);
+      g.fillStyle(0x1e88e5).fillTriangle(x - 4, y - 40, x + 18, y - 34, x - 4, y - 28);
+      break;
+    case 'market':
+      g.fillStyle(0xb8862b).fillTriangle(x - 64, y - 4, x + 64, y - 4, x, y - 50);
+      g.fillStyle(0x8d6236).fillRect(x - 54, y - 4, 8, 40).fillRect(x + 46, y - 4, 8, 40);
+      g.fillStyle(0x5d3a1a).fillRect(x - 50, y + 18, 100, 16);
+      g.fillStyle(0xf0c674).fillCircle(x - 20, y + 12, 7).fillCircle(x, y + 10, 7).fillCircle(x + 20, y + 12, 7);
+      break;
+  }
+}
+
+/**
+ * Pictures of the bastion buildings in the look of an era, centred on (x, y),
+ * about 140 x 90 px. Eras without their own pictures use the latest earlier ones.
+ */
+export function drawBuilding(g: Phaser.GameObjects.Graphics, id: BuildingId, era: EraId, x: number, y: number): void {
+  const index = ERAS.findIndex((e) => e.id === era);
+  if (index >= ERAS.findIndex((e) => e.id === 'medieval')) drawMedievalBuilding(g, id, x, y);
+  else if (index >= ERAS.findIndex((e) => e.id === 'bronze')) drawBronzeBuilding(g, id, x, y);
+  else drawStoneBuilding(g, id, x, y);
+}
+
+/** Bronze age: mud brick, cast bronze, linen awnings. */
+function drawBronzeBuilding(g: Phaser.GameObjects.Graphics, id: BuildingId, x: number, y: number): void {
+  switch (id) {
+    case 'palisade': {
+      // Mud-brick wall with battlements.
+      g.fillStyle(0xa8794a).fillRect(x - 68, y - 24, 136, 56);
+      for (let i = 0; i < 5; i++) g.fillRect(x - 68 + i * 30, y - 40, 16, 16);
+      g.lineStyle(2, 0x7a5432);
+      for (let row = 0; row < 4; row++) {
+        const ry = y - 24 + row * 14;
+        g.lineBetween(x - 68, ry, x + 68, ry);
+        for (let c = 0; c < 6; c++) {
+          const cx = x - 68 + c * 28 + (row % 2) * 14;
+          if (cx > x - 68 && cx < x + 68) g.lineBetween(cx, ry, cx, ry + 14);
+        }
+      }
+      g.fillStyle(0x4a3220).fillRect(x - 12, y + 6, 24, 26);
+      break;
+    }
+    case 'smithy':
+      // Clay furnace, a crucible pouring bronze into a mould.
+      g.fillStyle(0x8a5a36).fillRect(x - 64, y + 22, 128, 12);
+      g.fillStyle(0x9c6b42).fillCircle(x - 28, y + 4, 30);
+      g.fillStyle(0x9c6b42).fillRect(x - 58, y + 4, 60, 18);
+      g.fillStyle(0x3a2414).fillRect(x - 40, y + 2, 24, 20);
+      g.fillStyle(0xe25822).fillRect(x - 36, y + 8, 16, 14);
+      g.fillStyle(0xffd54f).fillRect(x - 32, y + 14, 8, 8);
+      g.fillStyle(0x6e6458).fillRect(x - 34, y - 44, 12, 20);
+      g.fillStyle(0xcd7f32).fillRect(x + 18, y - 30, 26, 18);
+      g.lineStyle(4, 0x6b4c2c).lineBetween(x + 44, y - 26, x + 60, y - 40);
+      g.lineStyle(4, 0xffb74d).lineBetween(x + 22, y - 12, x + 30, y + 10);
+      g.fillStyle(0x5a4a3a).fillRect(x + 14, y + 10, 40, 12);
+      g.fillStyle(0xffb74d).fillRect(x + 20, y + 12, 28, 5);
+      break;
+    case 'barracks':
+      // Flat-roofed mud-brick barracks with leaning spears and a banner.
+      g.fillStyle(0xb08452).fillRect(x - 58, y - 14, 96, 48);
+      g.fillStyle(0x8a6038).fillRect(x - 64, y - 22, 108, 10);
+      g.fillStyle(0x3a2414).fillRect(x - 22, y + 6, 22, 28);
+      g.fillStyle(0x3a2414).fillRect(x - 46, y - 2, 12, 10).fillRect(x + 14, y - 2, 12, 10);
+      g.lineStyle(3, 0x6b4c2c);
+      for (const dx of [50, 58, 66]) g.lineBetween(x + dx - 10, y + 34, x + dx, y - 28);
+      g.fillStyle(0xcd7f32);
+      for (const dx of [50, 58, 66]) g.fillTriangle(x + dx - 3, y - 26, x + dx + 3, y - 26, x + dx + 1, y - 36);
+      g.lineStyle(3, 0x5d3a1a).lineBetween(x - 50, y - 22, x - 50, y - 54);
+      g.fillStyle(0x1e88e5).fillTriangle(x - 50, y - 54, x - 26, y - 47, x - 50, y - 40);
+      break;
+    case 'market':
+      // Striped linen awning over amphorae.
+      g.fillStyle(0x8d6236).fillRect(x - 58, y - 24, 7, 58).fillRect(x + 51, y - 24, 7, 58);
+      for (let i = 0; i < 6; i++) {
+        g.fillStyle(i % 2 ? 0xe8dcc4 : 0xb5523b).fillRect(x - 64 + i * 21.3, y - 40, 21.3, 18);
+        g.fillTriangle(x - 64 + i * 21.3, y - 22, x - 64 + (i + 1) * 21.3, y - 22, x - 64 + (i + 0.5) * 21.3, y - 14);
+      }
+      g.fillStyle(0x5d3a1a).fillRect(x - 50, y + 20, 100, 14);
+      for (const dx of [-30, -6, 18]) {
+        g.fillStyle(0xb5653a).fillEllipse(x + dx, y + 6, 18, 26);
+        g.fillRect(x + dx - 3, y - 12, 6, 8);
+        g.fillStyle(0x3a2414).fillRect(x + dx - 9, y + 4, 18, 2);
+      }
+      g.fillStyle(0xf0c674).fillCircle(x + 38, y + 14, 5).fillCircle(x + 44, y + 12, 5);
+      break;
+  }
+}
+
+/** Middle ages: dressed stone, timber framing, iron. */
+function drawMedievalBuilding(g: Phaser.GameObjects.Graphics, id: BuildingId, x: number, y: number): void {
+  switch (id) {
+    case 'palisade': {
+      // Stone curtain wall with merlons and a gate.
+      g.fillStyle(0x8e8a82).fillRect(x - 68, y - 22, 136, 54);
+      for (let i = 0; i < 6; i++) g.fillRect(x - 68 + i * 26, y - 38, 16, 16);
+      g.lineStyle(2, 0x6a665e);
+      for (let row = 0; row < 4; row++) {
+        const ry = y - 22 + row * 13.5;
+        g.lineBetween(x - 68, ry, x + 68, ry);
+        for (let c = 0; c < 6; c++) {
+          const cx = x - 68 + c * 26 + (row % 2) * 13;
+          if (cx > x - 68 && cx < x + 68) g.lineBetween(cx, ry, cx, ry + 13.5);
+        }
+      }
+      g.fillStyle(0x3a2a1c).fillRect(x - 14, y + 4, 28, 28);
+      g.fillCircle(x, y + 4, 14);
+      g.lineStyle(2, 0x5d5d5d);
+      for (const dx of [-7, 0, 7]) g.lineBetween(x + dx, y - 6, x + dx, y + 32);
+      break;
+    }
+    case 'smithy':
+      // Timber-framed forge with a chimney, anvil in front.
+      g.fillStyle(0xd8c8a8).fillRect(x - 60, y - 16, 70, 50);
+      g.lineStyle(4, 0x4a3220);
+      g.strokeRect(x - 60, y - 16, 70, 50);
+      g.lineBetween(x - 60, y - 16, x - 25, y + 34);
+      g.lineBetween(x + 10, y - 16, x - 25, y + 34);
+      g.fillStyle(0x6a3a28).fillTriangle(x - 68, y - 16, x + 18, y - 16, x - 25, y - 50);
+      g.fillStyle(0x7d7468).fillRect(x - 8, y - 56, 12, 30);
+      g.fillStyle(0x9e9e9e, 0.6).fillCircle(x - 2, y - 62, 6).fillCircle(x + 6, y - 70, 5);
+      g.fillStyle(0xe25822).fillRect(x - 40, y + 14, 14, 20);
+      g.fillStyle(0x4a4a50).fillRect(x + 22, y + 10, 40, 10);
+      g.fillRect(x + 32, y + 20, 18, 14);
+      g.fillTriangle(x + 22, y + 10, x + 22, y + 20, x + 12, y + 12);
+      g.lineStyle(5, 0x8d6236).lineBetween(x + 36, y - 22, x + 52, y + 4);
+      g.fillStyle(0x5c5c66).fillRect(x + 28, y - 30, 18, 12);
+      break;
+    case 'barracks':
+      // Round stone tower with a conical roof and the blue banner.
+      g.fillStyle(0x8e8a82).fillRect(x - 26, y - 18, 52, 52);
+      g.fillStyle(0x6a665e).fillRect(x - 26, y - 18, 10, 52);
+      g.fillStyle(0x2f4a7a).fillTriangle(x - 34, y - 18, x + 34, y - 18, x, y - 58);
+      g.fillStyle(0x3a2a1c).fillRect(x - 9, y + 12, 18, 22);
+      g.fillCircle(x, y + 12, 9);
+      g.fillStyle(0x2b2b2b).fillRect(x - 3, y - 8, 6, 12);
+      for (const dx of [-58, 42]) {
+        g.fillStyle(0x7a7066).fillRect(x + dx, y + 4, 16, 30);
+        g.fillStyle(0x6a665e).fillRect(x + dx - 2, y - 2, 20, 6);
+      }
+      g.lineStyle(3, 0x4a3220).lineBetween(x, y - 58, x, y - 74);
+      g.fillStyle(0x1e88e5).fillRect(x, y - 74, 22, 12);
+      break;
+    case 'market':
+      // Gabled merchant's house with a sign and coin sacks.
+      g.fillStyle(0xe6d6b4).fillRect(x - 48, y - 18, 64, 52);
+      g.lineStyle(4, 0x4a3220);
+      g.strokeRect(x - 48, y - 18, 64, 52);
+      g.lineBetween(x - 48, y + 8, x + 16, y + 8);
+      g.lineBetween(x - 16, y - 18, x - 16, y + 34);
+      g.fillStyle(0x6a3a28).fillTriangle(x - 56, y - 18, x + 24, y - 18, x - 16, y - 54);
+      g.fillStyle(0x3a2a1c).fillRect(x - 40, y + 14, 16, 20);
+      g.fillStyle(0x88a8c8).fillRect(x - 8, y - 10, 16, 12);
+      g.lineStyle(3, 0x4a3220).lineBetween(x + 16, y - 6, x + 40, y - 6);
+      g.fillStyle(0xb8862b).fillRect(x + 28, y - 4, 18, 14);
+      g.fillStyle(0xf0c674).fillCircle(x + 37, y + 3, 4);
+      for (const dx of [36, 54]) {
+        g.fillStyle(0xa58a5c).fillCircle(x + dx, y + 24, 10);
+        g.fillTriangle(x + dx - 5, y + 16, x + dx + 5, y + 16, x + dx, y + 8);
+      }
+      g.fillStyle(0xf0c674).fillCircle(x + 45, y + 32, 4);
+      break;
   }
 }

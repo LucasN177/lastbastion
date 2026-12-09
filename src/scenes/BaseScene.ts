@@ -17,11 +17,13 @@ import {
 import type { BuildingId } from '../core/types';
 import { loadGame, saveGame } from '../storage';
 import { Button } from '../ui/Button';
-import { drawLevelPips } from '../ui/draw';
+import { addPanel } from '../ui/Panel';
+import { drawBuilding, drawLevelPips } from '../ui/draw';
+import { addSpriteImage, ensureEraSprites, findSprite } from '../ui/sprites';
 import { Particles } from '../ui/effects';
-import { COLORS, FONT_SANS, FONT_SERIF } from '../ui/theme';
+import { BUTTON, FONT_SANS, fontPx, SIGNAL, TYPE, UI } from '../ui/theme';
 import { attachViewport } from '../ui/viewport';
-import { addTitle, CoinLabel } from '../ui/widgets';
+import { addTitle, CoinLabel, useEraTheme } from '../ui/widgets';
 
 const CARD_W = 280;
 const CARD_H = 380;
@@ -39,9 +41,12 @@ export class BaseScene extends Phaser.Scene {
 
   create(): void {
     this.save = loadGame();
+    useEraTheme(this, this.save.era);
+    // After advancing to an era whose atlas is not loaded yet, rebuild once it is.
+    if (ensureEraSprites(this, this.save.era, () => this.scene.restart())) return;
     this.refreshers = [];
     const title = addTitle(this, GAME_WIDTH / 2, 70, '');
-    const back = new Button(this, { x: 0, y: 70, width: 150, height: 64, label: '‹ Karte', onPress: () => this.scene.start('Levels') });
+    const back = new Button(this, { x: 0, y: 70, width: 150, height: BUTTON.M, label: '‹ Karte', onPress: () => this.scene.start('Levels') });
     this.coins = new CoinLabel(this, 0, 70);
     this.particles = new Particles(this, 10);
 
@@ -66,29 +71,30 @@ export class BaseScene extends Phaser.Scene {
   private createCard(id: BuildingId, x: number, y: number): void {
     const building = BUILDINGS[id];
     const card = this.add.container(x, y);
-    const bg = this.add.rectangle(0, 0, CARD_W, CARD_H, COLORS.panel, 0.96).setStrokeStyle(3, COLORS.gold);
-    const icon = this.add.graphics();
-    drawBuilding(icon, id, 0, -CARD_H / 2 + 80);
+    const bg = addPanel(this, 0, 0, CARD_W, CARD_H);
+    const sprite = findSprite(this, this.save.era, 'building', id);
+    const icon = sprite ? addSpriteImage(this, sprite, 0, -CARD_H / 2 + 80) : this.add.graphics();
+    if (!sprite) drawBuilding(icon as Phaser.GameObjects.Graphics, id, this.save.era, 0, -CARD_H / 2 + 80);
     const pips = this.add.graphics();
-    const name = this.add.text(0, -22, '', { fontFamily: FONT_SERIF, fontSize: '32px', color: COLORS.text }).setOrigin(0.5);
+    const name = this.add.text(0, -22, '', { fontFamily: UI.fontTitle, fontSize: fontPx('h3'), color: UI.text }).setOrigin(0.5);
     const current = this.add
-      .text(0, 26, '', { fontFamily: FONT_SANS, fontSize: '19px', color: COLORS.text, align: 'center' })
+      .text(0, 26, '', { fontFamily: FONT_SANS, fontSize: fontPx('small'), color: UI.text, align: 'center' })
       .setOrigin(0.5);
     const next = this.add
-      .text(0, 58, '', { fontFamily: FONT_SANS, fontSize: '16px', color: COLORS.textMuted, align: 'center', wordWrap: { width: CARD_W - 24 } })
+      .text(0, 58, '', { fontFamily: FONT_SANS, fontSize: fontPx('small'), color: UI.textMuted, align: 'center', wordWrap: { width: CARD_W - 24 } })
       .setOrigin(0.5);
     const button = new Button(this, {
       x: 0,
       y: CARD_H / 2 - 58,
       width: 230,
-      height: 84,
+      height: BUTTON.L,
       label: '',
-      fontSize: 22,
+      fontSize: TYPE.body,
       onPress: () => {
         if (!upgradeBuilding(this.save, building).ok) return;
         saveGame(this.save);
         sfx.play('upgrade');
-        this.particles.burst(x, y - CARD_H / 2 + 80, 0xf0c674, 24, 180, 4, 0.7);
+        this.particles.burst(x, y - CARD_H / 2 + 80, SIGNAL.coin, 24, 180, 4, 0.7);
         this.refresh();
       },
     });
@@ -115,21 +121,21 @@ export class BaseScene extends Phaser.Scene {
   /** Bottom panel: advance the bastion into the next era. */
   private createEraPanel(): void {
     const y = 620;
-    this.add.rectangle(475, y, 850, 116, COLORS.panel, 0.96).setStrokeStyle(3, COLORS.gold);
-    new Button(this, { x: 1075, y, width: 310, height: 116, label: 'Forschung ›', fontSize: 30, onPress: () => this.scene.start('Research') });
+    addPanel(this, 475, y, 850, 116);
+    new Button(this, { x: 1075, y, width: 310, height: 116, label: 'Forschung ›', fontSize: TYPE.h3, onPress: () => this.scene.start('Research') });
     const heading = this.add
-      .text(75, y - 20, '', { fontFamily: FONT_SERIF, fontSize: '28px', color: COLORS.textGold })
+      .text(75, y - 20, '', { fontFamily: UI.fontTitle, fontSize: fontPx('h3'), color: UI.textAccent })
       .setOrigin(0, 0.5);
     const requirement = this.add
-      .text(75, y + 22, '', { fontFamily: FONT_SANS, fontSize: '20px', color: COLORS.text })
+      .text(75, y + 22, '', { fontFamily: FONT_SANS, fontSize: fontPx('body'), color: UI.text })
       .setOrigin(0, 0.5);
     const button = new Button(this, {
       x: 765,
       y,
       width: 250,
-      height: 84,
+      height: BUTTON.L,
       label: '',
-      fontSize: 24,
+      fontSize: TYPE.body,
       onPress: () => {
         const result = advanceEra(this.save, LEVELS);
         if (!result.ok) return;
@@ -137,6 +143,8 @@ export class BaseScene extends Phaser.Scene {
         sfx.play('won');
         for (let i = 0; i < 5; i++) this.particles.burst(240 + i * 200, 330, result.era.color, 24, 220, 4, 0.9);
         this.refresh();
+        // Rebuild in the new era's look once the celebration has played.
+        this.time.delayedCall(900, () => this.scene.restart());
       },
     });
 
@@ -160,46 +168,5 @@ export class BaseScene extends Phaser.Scene {
   private refresh(): void {
     this.coins.setAmount(this.save.coins);
     for (const refresh of this.refreshers) refresh();
-  }
-}
-
-/** Simple stone-age pictures of the base buildings, centred on (x, y). */
-function drawBuilding(g: Phaser.GameObjects.Graphics, id: BuildingId, x: number, y: number): void {
-  switch (id) {
-    case 'palisade':
-      for (let i = 0; i < 7; i++) {
-        const px = x - 60 + i * 20;
-        g.fillStyle(i % 2 ? 0x8d6236 : 0x7a522c).fillRect(px - 8, y - 30, 16, 60);
-        g.fillTriangle(px - 8, y - 30, px + 8, y - 30, px, y - 46);
-      }
-      g.fillStyle(0x4a2f15).fillRect(x - 70, y - 4, 140, 8);
-      break;
-    case 'smithy':
-      g.fillStyle(0x5d3a1a).fillRect(x - 60, y + 14, 120, 20);
-      g.fillStyle(0x6f6a60).fillRect(x - 40, y - 10, 80, 26);
-      g.fillStyle(0x8a8378).fillTriangle(x - 40, y - 10, x - 66, y - 10, x - 40, y + 4);
-      g.fillStyle(0xe25822).fillCircle(x + 50, y - 24, 10);
-      g.fillStyle(0xffd54f).fillCircle(x + 50, y - 26, 5);
-      g.lineStyle(6, 0x8d6236).lineBetween(x - 10, y - 46, x + 18, y - 18);
-      g.fillStyle(0x6f6a60).fillRect(x - 22, y - 56, 24, 14);
-      break;
-    case 'barracks':
-      // Hide tents around a fire.
-      for (const dx of [-44, 44]) {
-        g.fillStyle(0x6d4c2a).fillTriangle(x + dx - 28, y + 30, x + dx + 28, y + 30, x + dx, y - 22);
-        g.fillStyle(0x2b1d10).fillTriangle(x + dx - 7, y + 30, x + dx + 7, y + 30, x + dx, y + 12);
-      }
-      g.fillStyle(0x5d3a1a).fillRect(x - 12, y + 24, 24, 6);
-      g.fillStyle(0xe25822).fillTriangle(x - 9, y + 24, x + 9, y + 24, x, y + 4);
-      g.fillStyle(0xffd54f).fillTriangle(x - 4, y + 24, x + 4, y + 24, x, y + 12);
-      g.lineStyle(3, 0x5d3a1a).lineBetween(x - 4, y - 40, x - 4, y - 10);
-      g.fillStyle(0x1e88e5).fillTriangle(x - 4, y - 40, x + 18, y - 34, x - 4, y - 28);
-      break;
-    case 'market':
-      g.fillStyle(0xb8862b).fillTriangle(x - 64, y - 4, x + 64, y - 4, x, y - 50);
-      g.fillStyle(0x8d6236).fillRect(x - 54, y - 4, 8, 40).fillRect(x + 46, y - 4, 8, 40);
-      g.fillStyle(0x5d3a1a).fillRect(x - 50, y + 18, 100, 16);
-      g.fillStyle(0xf0c674).fillCircle(x - 20, y + 12, 7).fillCircle(x, y + 10, 7).fillCircle(x + 20, y + 12, 7);
-      break;
   }
 }

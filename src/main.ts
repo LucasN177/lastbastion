@@ -7,6 +7,7 @@ import { LevelSelectScene } from './scenes/LevelSelectScene';
 import { MenuScene } from './scenes/MenuScene';
 import { registerPwa } from './pwa';
 import { sfx } from './audio/sfx';
+import { css, UI } from './ui/theme';
 import { installViewport } from './ui/viewport';
 
 const parent = document.getElementById('game')!;
@@ -17,7 +18,7 @@ const game = new Phaser.Game({
   // The real size is set by installViewport: canvas pixels match the device, the world is scaled by the camera.
   width: parent.clientWidth || 1280,
   height: parent.clientHeight || 720,
-  backgroundColor: '#14110f',
+  backgroundColor: css(UI.bg),
   scale: {
     mode: Phaser.Scale.NONE,
   },

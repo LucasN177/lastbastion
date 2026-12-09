@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { sfx } from '../audio/sfx';
-import { COLORS, FONT_SANS, MIN_TOUCH } from './theme';
+import { Panel } from './Panel';
+import { FONT_SANS, MIN_TOUCH, TYPE, UI } from './theme';
 
 export interface ButtonOptions {
   x: number;
@@ -17,7 +18,7 @@ export interface ButtonOptions {
  * smaller than MIN_TOUCH, even if the visible button is.
  */
 export class Button extends Phaser.GameObjects.Container {
-  private readonly bg: Phaser.GameObjects.Rectangle;
+  private readonly bg: Panel;
   private readonly text: Phaser.GameObjects.Text;
   private enabled = true;
 
@@ -25,9 +26,9 @@ export class Button extends Phaser.GameObjects.Container {
     super(scene, options.x, options.y);
     const { width, height } = options;
 
-    this.bg = scene.add.rectangle(0, 0, width, height, COLORS.panel).setStrokeStyle(3, COLORS.gold);
+    this.bg = new Panel(scene, 0, 0, width, height, { alpha: 1 });
     this.text = scene.add
-      .text(0, 0, options.label, { fontFamily: FONT_SANS, fontSize: `${options.fontSize ?? 26}px`, color: COLORS.text, align: 'center' })
+      .text(0, 0, options.label, { fontFamily: FONT_SANS, fontSize: `${options.fontSize ?? TYPE.body}px`, color: UI.text, align: 'center' })
       .setOrigin(0.5);
     const hit = scene.add
       .zone(0, 0, Math.max(width, MIN_TOUCH), Math.max(height, MIN_TOUCH))
@@ -36,11 +37,11 @@ export class Button extends Phaser.GameObjects.Container {
     hit.on('pointerdown', (_p: Phaser.Input.Pointer, _x: number, _y: number, event: Phaser.Types.Input.EventData) => {
       event.stopPropagation();
       if (!this.enabled) return;
-      this.bg.setFillStyle(COLORS.panelBorder);
+      this.bg.setFillStyle(UI.panelRaised);
     });
     hit.on('pointerup', (_p: Phaser.Input.Pointer, _x: number, _y: number, event: Phaser.Types.Input.EventData) => {
       event.stopPropagation();
-      this.bg.setFillStyle(COLORS.panel);
+      this.bg.setFillStyle(UI.panel);
       if (!this.enabled) {
         sfx.play('deny');
         return;
@@ -48,7 +49,7 @@ export class Button extends Phaser.GameObjects.Container {
       sfx.play('click');
       options.onPress();
     });
-    hit.on('pointerout', () => this.bg.setFillStyle(COLORS.panel));
+    hit.on('pointerout', () => this.bg.setFillStyle(UI.panel));
 
     this.add([this.bg, this.text, hit]);
     scene.add.existing(this);

@@ -10,11 +10,13 @@ import { abilityStats } from '../core/game';
 import type { ResearchDefinition } from '../core/types';
 import { loadGame, saveGame } from '../storage';
 import { Button } from '../ui/Button';
+import { addPanel } from '../ui/Panel';
 import { drawAbilityIcon } from '../ui/draw';
+import { addSpriteImage, findSprite } from '../ui/sprites';
 import { Particles } from '../ui/effects';
-import { COLORS, FONT_SANS, FONT_SERIF } from '../ui/theme';
+import { BUTTON, FONT_SANS, fontPx, SIGNAL, TYPE, UI } from '../ui/theme';
 import { attachViewport } from '../ui/viewport';
-import { addTitle, CoinLabel } from '../ui/widgets';
+import { addTitle, CoinLabel, useEraTheme } from '../ui/widgets';
 
 const CARD_W = 330;
 const CARD_H = 158;
@@ -46,26 +48,27 @@ export class ResearchScene extends Phaser.Scene {
     this.save = loadGame();
     this.refreshers = [];
     const era = getEra(PAGES[this.page]!);
+    useEraTheme(this, era.id);
     const title = addTitle(this, GAME_WIDTH / 2, 70, `Forschung · ${era.name}`);
-    const back = new Button(this, { x: 0, y: 70, width: 170, height: 64, label: '‹ Bastion', onPress: () => this.scene.start('Base') });
+    const back = new Button(this, { x: 0, y: 70, width: 170, height: BUTTON.M, label: '‹ Bastion', onPress: () => this.scene.start('Base') });
     this.coins = new CoinLabel(this, 0, 70);
     this.particles = new Particles(this, 10);
     const previous = new Button(this, {
       x: GAME_WIDTH / 2 - 330,
       y: 70,
       width: 84,
-      height: 64,
+      height: BUTTON.M,
       label: '‹',
-      fontSize: 36,
+      fontSize: TYPE.h2,
       onPress: () => this.scene.restart({ era: PAGES[this.page - 1] }),
     }).setEnabled(this.page > 0);
     const next = new Button(this, {
       x: GAME_WIDTH / 2 + 330,
       y: 70,
       width: 84,
-      height: 64,
+      height: BUTTON.M,
       label: '›',
-      fontSize: 36,
+      fontSize: TYPE.h2,
       onPress: () => this.scene.restart({ era: PAGES[this.page + 1] }),
     }).setEnabled(this.page < PAGES.length - 1);
 
@@ -76,7 +79,7 @@ export class ResearchScene extends Phaser.Scene {
         const parent = nodes.find((n) => n.id === parentId)!;
         const from = cardPosition(parent);
         const to = cardPosition(node);
-        lines.lineStyle(6, COLORS.panelBorder).lineBetween(from.x, from.y + CARD_H / 2, to.x, to.y - CARD_H / 2);
+        lines.lineStyle(6, UI.border).lineBetween(from.x, from.y + CARD_H / 2, to.x, to.y - CARD_H / 2);
       }
     }
     for (const node of nodes) this.createCard(node);
@@ -96,23 +99,23 @@ export class ResearchScene extends Phaser.Scene {
 
   private createCard(node: ResearchDefinition): void {
     const { x, y } = cardPosition(node);
-    const bg = this.add.rectangle(x, y, CARD_W, CARD_H, COLORS.panel, 0.96).setStrokeStyle(3, COLORS.gold);
-    const name = this.add.text(x, y - 52, node.name, { fontFamily: FONT_SERIF, fontSize: '26px', color: COLORS.text }).setOrigin(0.5);
+    const bg = addPanel(this, x, y, CARD_W, CARD_H);
+    const name = this.add.text(x, y - 52, node.name, { fontFamily: UI.fontTitle, fontSize: fontPx('h3'), color: UI.text }).setOrigin(0.5);
     const description = this.add
-      .text(x, y - 14, node.description, { fontFamily: FONT_SANS, fontSize: '17px', color: COLORS.textMuted, align: 'center', wordWrap: { width: CARD_W - 30 } })
+      .text(x, y - 14, node.description, { fontFamily: FONT_SANS, fontSize: fontPx('small'), color: UI.textMuted, align: 'center', wordWrap: { width: CARD_W - 30 } })
       .setOrigin(0.5);
     const button = new Button(this, {
       x,
       y: y + 44,
       width: 260,
-      height: 56,
+      height: BUTTON.M,
       label: '',
-      fontSize: 20,
+      fontSize: TYPE.body,
       onPress: () => {
         if (!buyResearch(this.save, node).ok) return;
         saveGame(this.save);
         sfx.play('upgrade');
-        this.particles.burst(x, y, 0xf0c674, 24, 180, 4, 0.7);
+        this.particles.burst(x, y, SIGNAL.coin, 24, 180, 4, 0.7);
         this.refresh();
       },
     });
@@ -120,7 +123,7 @@ export class ResearchScene extends Phaser.Scene {
     this.refreshers.push(() => {
       const state = researchState(this.save, node);
       const done = state === 'done';
-      bg.setStrokeStyle(3, done ? 0x81c784 : COLORS.gold);
+      bg.setStrokeStyle(3, done ? SIGNAL.success : UI.accent);
       for (const item of [bg, name, description]) item.setAlpha(state === 'eraLocked' || state === 'requires' ? 0.55 : 1);
       let label = `Erforschen · ${node.cost}`;
       if (done) label = 'Erforscht ✓';
@@ -136,11 +139,13 @@ export class ResearchScene extends Phaser.Scene {
     const ability = Object.values(ABILITIES).find((a) => a.era === era);
     if (!ability) return;
     const y = 625;
-    this.add.rectangle(GAME_WIDTH / 2, y, 1090, 110, COLORS.panel, 0.96).setStrokeStyle(3, COLORS.gold);
-    this.add.circle(160, y, 40, COLORS.panel).setStrokeStyle(3, COLORS.gold);
-    drawAbilityIcon(this.add.graphics(), ability.id, 160, y);
-    const heading = this.add.text(225, y - 20, '', { fontFamily: FONT_SERIF, fontSize: '26px', color: COLORS.textGold }).setOrigin(0, 0.5);
-    const details = this.add.text(225, y + 20, '', { fontFamily: FONT_SANS, fontSize: '19px', color: COLORS.text }).setOrigin(0, 0.5);
+    addPanel(this, GAME_WIDTH / 2, y, 1090, 110);
+    this.add.circle(160, y, 40, UI.panel).setStrokeStyle(3, UI.accent);
+    const sprite = findSprite(this, PAGES[this.page]!, 'ability', ability.id);
+    if (sprite) addSpriteImage(this, sprite, 160, y);
+    else drawAbilityIcon(this.add.graphics(), ability.id, 160, y);
+    const heading = this.add.text(225, y - 20, '', { fontFamily: UI.fontTitle, fontSize: fontPx('h3'), color: UI.textAccent }).setOrigin(0, 0.5);
+    const details = this.add.text(225, y + 20, '', { fontFamily: FONT_SANS, fontSize: fontPx('small'), color: UI.text }).setOrigin(0, 0.5);
     this.refreshers.push(() => {
       const stats = abilityStats(ability, modifiersFor(this.save, BUILDINGS, RESEARCH));
       const reached = eraIndex(this.save.era) >= eraIndex(era);

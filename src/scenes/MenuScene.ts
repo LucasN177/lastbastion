@@ -3,9 +3,9 @@ import { ERAS } from '../config/eras';
 import { GAME_HEIGHT, GAME_WIDTH } from '../config/game';
 import { loadGame } from '../storage';
 import { Button } from '../ui/Button';
-import { COLORS, FONT_SANS, FONT_SERIF } from '../ui/theme';
+import { BUTTON, css, FONT_SANS, fontPx, TYPE, UI } from '../ui/theme';
 import { attachViewport } from '../ui/viewport';
-import { enterImmersiveMode } from '../ui/widgets';
+import { enterImmersiveMode, useEraTheme } from '../ui/widgets';
 
 export class MenuScene extends Phaser.Scene {
   constructor() {
@@ -15,23 +15,24 @@ export class MenuScene extends Phaser.Scene {
   create(): void {
     const cx = GAME_WIDTH / 2;
     const save = loadGame();
+    useEraTheme(this, save.era);
 
     this.add
-      .text(cx, GAME_HEIGHT * 0.24, 'LAST BASTION', { fontFamily: FONT_SERIF, fontSize: '80px', color: '#c8a165' })
+      .text(cx, GAME_HEIGHT * 0.24, 'LAST BASTION', { fontFamily: UI.fontTitle, fontSize: fontPx('display'), color: css(UI.accent) })
       .setOrigin(0.5);
     this.add
       .text(cx, GAME_HEIGHT * 0.24 + 74, 'Verteidige deine Basis durch die Zeitalter', {
-        fontFamily: FONT_SERIF,
-        fontSize: '28px',
-        color: COLORS.text,
+        fontFamily: UI.fontTitle,
+        fontSize: fontPx('h3'),
+        color: UI.text,
       })
       .setOrigin(0.5);
     this.add
       .text(cx, GAME_HEIGHT * 0.24 + 118, 'by Lucas Nagelsmann', {
-        fontFamily: FONT_SERIF,
-        fontSize: '22px',
+        fontFamily: UI.fontTitle,
+        fontSize: fontPx('body'),
         fontStyle: 'italic',
-        color: COLORS.textMuted,
+        color: UI.textMuted,
       })
       .setOrigin(0.5);
 
@@ -39,9 +40,9 @@ export class MenuScene extends Phaser.Scene {
       x: cx,
       y: GAME_HEIGHT * 0.58,
       width: 300,
-      height: 84,
+      height: BUTTON.L,
       label: Object.keys(save.levels).length > 0 ? 'Weiterspielen' : 'Spielen',
-      fontSize: 36,
+      fontSize: TYPE.h2,
       onPress: () => {
         enterImmersiveMode();
         this.scene.start('Levels');
@@ -56,7 +57,7 @@ export class MenuScene extends Phaser.Scene {
       const y = GAME_HEIGHT * 0.78;
       this.add.rectangle(x, y, 130, 8, era.color).setAlpha(i <= current ? 1 : 0.35);
       this.add
-        .text(x, y + 20, era.name, { fontFamily: FONT_SANS, fontSize: '18px', color: i === current ? COLORS.text : COLORS.textMuted })
+        .text(x, y + 20, era.name, { fontFamily: FONT_SANS, fontSize: fontPx('small'), color: i === current ? UI.text : UI.textMuted })
         .setOrigin(0.5, 0);
     });
 

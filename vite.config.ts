@@ -40,6 +40,15 @@ export default defineConfig({
         // Phaser alone is well above the 2 MiB default.
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
         cleanupOutdatedCaches: true,
+        // Era atlases are not precached: each loads when its era is reached and is kept from then on.
+        globIgnores: ['**/sprites/**'],
+        runtimeCaching: [
+          {
+            urlPattern: /\/sprites\//,
+            handler: 'StaleWhileRevalidate',
+            options: { cacheName: 'sprites', expiration: { maxEntries: 40 } },
+          },
+        ],
       },
     }),
   ],

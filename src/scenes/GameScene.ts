@@ -24,14 +24,30 @@ import { modifiersFor, recordResult, troopsUnlocked, type RecordedResult } from 
 import { ABILITIES } from '../config/abilities';
 import { RESEARCH } from '../config/research';
 import { Path } from '../core/path';
-import type { AbilityDefinition, AbilityId, BuildSlot, DamageType, TowerTypeId } from '../core/types';
+import type { AbilityDefinition, AbilityId, BuildSlot, TowerTypeId } from '../core/types';
 import { loadGame, saveGame } from '../storage';
 import { Button } from '../ui/Button';
-import { drawAbilityIcon, drawEnemy, drawLevelPips, drawRallyFlag, drawSoldier, drawTower } from '../ui/draw';
+import { addPanel } from '../ui/Panel';
+import {
+  ART,
+  drawAbilityIcon,
+  drawBase,
+  drawEnemy,
+  drawEnemyStatus,
+  drawLevelPips,
+  drawPortcullis,
+  drawProjectile,
+  drawRallyFlag,
+  drawSoldier,
+  drawSoldierHealth,
+  drawTower,
+  IMPACT_COLORS,
+} from '../ui/draw';
 import { FloatingTexts, Particles } from '../ui/effects';
-import { COLORS, FONT_SANS, FONT_SERIF, MIN_TOUCH } from '../ui/theme';
+import { BUTTON, css, FONT_SANS, fontPx, MIN_TOUCH, SCRIM, SIGNAL, TYPE, UI } from '../ui/theme';
 import { attachViewport, computeView, type View } from '../ui/viewport';
-import { addBlocker, CoinLabel, starsText } from '../ui/widgets';
+import { addSpriteImage, ensureEraSprites, findSprite, SpriteLayer } from '../ui/sprites';
+import { addBlocker, CoinLabel, starsText, useEraTheme } from '../ui/widgets';
 
 const HUD_HEIGHT = 72;
 /** Ability buttons in the HUD bar: x of the first one and spacing. */
@@ -42,11 +58,6 @@ const SPEEDS = [1, 2] as const;
 
 const DEPTH = { map: 0, slots: 3, towers: 4, units: 5, range: 6, effects: 7, hud: 10, menu: 20, overlay: 100 };
 
-const IMPACT_COLORS: Record<DamageType, number[]> = {
-  blunt: [0x8a8378, 0xb0a898],
-  pierce: [0xd7c9a8, 0x9c8b6e],
-  fire: [0xffd54f, 0xf28c28, 0xe25822],
-};
 
 interface AbilityView {
   ability: AbilityDefinition;
@@ -71,6 +82,10 @@ export class GameScene extends Phaser.Scene {
   private units!: Phaser.GameObjects.Graphics;
   private range!: Phaser.GameObjects.Graphics;
   private towerGraphics!: Phaser.GameObjects.Graphics;
+  private towerSprites!: SpriteLayer;
+  private unitSprites!: SpriteLayer;
+  /** Last x of each unit, to face sprites the way they walk. */
+  private lastX = new Map<string, { x: number; left: boolean }>();
   private baseView!: Phaser.GameObjects.Container;
   private particles!: Particles;
   private floating!: FloatingTexts;
@@ -104,6 +119,7 @@ export class GameScene extends Phaser.Scene {
   create(): void {
     // Scenes are reused on restart, so all state is reset here.
     const save = loadGame();
+    useEraTheme(this, LEVELS[this.levelIndex]!.era);
     this.era = save.era;
     this.troops = troopsUnlocked(save);
     this.rallyFor = undefined;
@@ -124,8 +140,13 @@ export class GameScene extends Phaser.Scene {
 
     this.drawMap();
     this.createSlots();
+    // Sprites sit just below the graphics, which add pips, flags and status markers on top.
+    this.towerSprites = new SpriteLayer(this, DEPTH.towers - 0.1);
+    this.unitSprites = new SpriteLayer(this, DEPTH.units - 0.1);
+    this.lastX = new Map();
     this.towerGraphics = this.add.graphics().setDepth(DEPTH.towers);
     this.units = this.add.graphics().setDepth(DEPTH.units);
+    ensureEraSprites(this, this.sim.level.era, () => this.drawTowers());
     this.range = this.add.graphics().setDepth(DEPTH.range);
     this.particles = new Particles(this, DEPTH.effects);
     this.floating = new FloatingTexts(this, DEPTH.effects);
@@ -201,7 +222,7 @@ export class GameScene extends Phaser.Scene {
       if (!inside && i % 23 === 0) {
         g.fillStyle(theme.grassDark, 0.95).fillCircle(x, y, 16 + rand() * 14);
         g.fillStyle(theme.grassDark, 0.95).fillCircle(x + 14, y - 8, 12 + rand() * 10);
-      } else if (i % 7 === 0) g.fillStyle(0x6f6a60, 0.8).fillCircle(x, y, 3 + rand() * 4);
+      } else if (i % 7 === 0) g.fillStyle(ART.pebble, 0.8).fillCircle(x, y, 3 + rand() * 4);
       else g.fillStyle(theme.grassDark, 0.9).fillEllipse(x, y, 10 + rand() * 18, 5 + rand() * 6);
     }
 
@@ -220,16 +241,21 @@ export class GameScene extends Phaser.Scene {
 
     const end = points.at(-1)!;
     this.baseView = this.add.container(end.x + 40, end.y).setDepth(DEPTH.towers);
-    const base = this.add.graphics();
-    drawBase(base, this.sim.level.era);
-    this.baseView.add(base);
+    const sprite = findSprite(this, this.sim.level.era, 'base', 'bastion');
+    if (sprite) {
+      this.baseView.add(addSpriteImage(this, sprite, 0, 0));
+    } else {
+      const base = this.add.graphics();
+      drawBase(base, this.sim.level.era);
+      this.baseView.add(base);
+    }
   }
 
   private createSlots(): void {
     for (const slot of this.sim.level.slots) {
       this.add
-        .circle(slot.x, slot.y, SLOT_RADIUS, 0x000000, 0.22)
-        .setStrokeStyle(3, COLORS.gold, 0.7)
+        .circle(slot.x, slot.y, SLOT_RADIUS, SIGNAL.shadow, 0.22)
+        .setStrokeStyle(3, UI.accent, 0.7)
         .setDepth(DEPTH.slots);
       this.add
         .zone(slot.x, slot.y, MIN_TOUCH, MIN_TOUCH)
@@ -254,20 +280,20 @@ export class GameScene extends Phaser.Scene {
   // --- HUD -----------------------------------------------------------------
 
   private createHud(): void {
-    const bar = this.add.rectangle(0, 0, 10, HUD_HEIGHT, COLORS.panel, 0.92).setOrigin(0).setDepth(DEPTH.hud);
-    const line = this.add.rectangle(0, 0, 10, 3, COLORS.panelBorder).setOrigin(0, 0.5).setDepth(DEPTH.hud);
+    const bar = this.add.rectangle(0, 0, 10, HUD_HEIGHT, UI.panel, 0.92).setOrigin(0).setDepth(DEPTH.hud);
+    const line = this.add.rectangle(0, 0, 10, 3, UI.border).setOrigin(0, 0.5).setDepth(DEPTH.hud);
     // Swallow taps on the bar so they don't reach the map.
     const barHit = this.add.zone(0, 0, 10, HUD_HEIGHT).setOrigin(0).setDepth(DEPTH.hud).setInteractive();
 
-    const style = { fontFamily: FONT_SANS, fontSize: '30px', color: COLORS.text };
+    const style = { fontFamily: FONT_SANS, fontSize: fontPx('h3'), color: UI.text };
     this.coinsLabel = new CoinLabel(this, 0, 0).setDepth(DEPTH.hud);
 
     const heart = this.add.graphics().setDepth(DEPTH.hud);
-    heart.fillStyle(0xe57373).fillCircle(-8, -6, 9).fillCircle(8, -6, 9).fillTriangle(-17, -2, 17, -2, 0, 16);
+    heart.fillStyle(SIGNAL.hp).fillCircle(-8, -6, 9).fillCircle(8, -6, 9).fillTriangle(-17, -2, 17, -2, 0, 16);
     this.hpText = this.add.text(0, 0, '', style).setOrigin(0, 0.5).setDepth(DEPTH.hud);
 
     this.waveText = this.add
-      .text(0, 0, '', { ...style, fontFamily: FONT_SERIF, color: COLORS.textGold })
+      .text(0, 0, '', { ...style, fontFamily: UI.fontTitle, color: UI.textAccent })
       .setOrigin(0.5)
       .setDepth(DEPTH.hud);
 
@@ -275,9 +301,9 @@ export class GameScene extends Phaser.Scene {
       x: 820,
       y: HUD_HEIGHT / 2,
       width: 100,
-      height: 54,
+      height: BUTTON.S,
       label: 'Pause',
-      fontSize: 22,
+      fontSize: TYPE.body,
       onPress: () => this.openPauseMenu(),
     }).setDepth(DEPTH.hud);
 
@@ -285,7 +311,7 @@ export class GameScene extends Phaser.Scene {
       x: 930,
       y: HUD_HEIGHT / 2,
       width: 84,
-      height: 54,
+      height: BUTTON.S,
       label: '1×',
       onPress: () => {
         this.speedIndex = (this.speedIndex + 1) % SPEEDS.length;
@@ -297,9 +323,9 @@ export class GameScene extends Phaser.Scene {
       x: GAME_WIDTH - 140,
       y: HUD_HEIGHT / 2,
       width: 250,
-      height: 54,
+      height: BUTTON.S,
       label: '',
-      fontSize: 24,
+      fontSize: TYPE.body,
       onPress: () => {
         this.closePopup();
         this.sim.startNextWave();
@@ -331,14 +357,15 @@ export class GameScene extends Phaser.Scene {
     const radius = 29;
     for (const ability of this.sim.abilities) {
       const container = this.add.container(0, 0).setDepth(DEPTH.hud);
-      const bg = this.add.circle(0, 0, radius, COLORS.panel, 0.94);
-      const icon = this.add.graphics();
-      drawAbilityIcon(icon, ability.id, 0, 0);
-      icon.setScale(0.75);
+      const bg = this.add.circle(0, 0, radius, UI.panel, 0.94);
+      const abilitySprite = findSprite(this, this.sim.level.era, 'ability', ability.id);
+      const icon = abilitySprite ? addSpriteImage(this, abilitySprite, 0, 0) : this.add.graphics();
+      if (!abilitySprite) drawAbilityIcon(icon as Phaser.GameObjects.Graphics, ability.id, 0, 0);
+      icon.setScale(icon.scale * 0.75);
       const overlay = this.add.graphics();
       const ring = this.add.graphics();
       const timer = this.add
-        .text(0, 0, '', { fontFamily: FONT_SANS, fontSize: '24px', color: COLORS.text, stroke: '#000000', strokeThickness: 5 })
+        .text(0, 0, '', { fontFamily: FONT_SANS, fontSize: fontPx('body'), color: UI.text, stroke: css(SIGNAL.shadow), strokeThickness: 5 })
         .setOrigin(0.5);
       const size = Math.max(radius * 2, MIN_TOUCH);
       const hit = this.add.zone(0, 0, size, size).setInteractive({ useHandCursor: true });
@@ -361,12 +388,12 @@ export class GameScene extends Phaser.Scene {
       view.overlay.clear();
       if (left > 0) {
         const start = -Math.PI / 2;
-        view.overlay.fillStyle(0x000000, 0.62);
+        view.overlay.fillStyle(SIGNAL.shadow, 0.62);
         view.overlay.slice(0, 0, view.radius, start, start + Math.PI * 2 * (left / view.ability.cooldown));
         view.overlay.fillPath();
       }
       view.timer.setText(left > 0 ? String(Math.ceil(left)) : '');
-      const color = this.aiming === view.ability ? 0xffffff : ready ? COLORS.gold : 0x6b5a3a;
+      const color = this.aiming === view.ability ? SIGNAL.highlight : ready ? UI.accent : UI.accentDim;
       view.ring.clear().lineStyle(this.aiming === view.ability ? 5 : 3, color).strokeCircle(0, 0, view.radius);
     }
   }
@@ -381,7 +408,7 @@ export class GameScene extends Phaser.Scene {
     const view = this.abilityViews.find((v) => v.ability === ability)!;
     const deny = (text: string) => {
       sfx.play('deny');
-      this.floating.show(view.container.x, view.container.y + 60, text, COLORS.danger, 20);
+      this.floating.show(view.container.x, view.container.y + 60, text, css(SIGNAL.danger), TYPE.body);
     };
     if (this.sim.status !== 'running') return deny('Erst ab der ersten Welle');
     if ((this.sim.abilityCooldowns[ability.id] ?? 0) > 0) return deny('Noch nicht bereit');
@@ -394,8 +421,8 @@ export class GameScene extends Phaser.Scene {
   private previewAbility(x: number, y: number): void {
     const radius = this.aiming!.radius;
     this.range.clear();
-    this.range.fillStyle(0xf28c28, 0.12).fillCircle(x, y, radius);
-    this.range.lineStyle(3, 0xf28c28, 0.7).strokeCircle(x, y, radius);
+    this.range.fillStyle(SIGNAL.target, 0.12).fillCircle(x, y, radius);
+    this.range.lineStyle(3, SIGNAL.target, 0.7).strokeCircle(x, y, radius);
   }
 
   private castAbility(point: { x: number; y: number }): void {
@@ -413,7 +440,7 @@ export class GameScene extends Phaser.Scene {
 
   private abilityEffect(ability: AbilityDefinition, x: number, y: number): void {
     this.cameras.main.shake(200, 0.004);
-    this.particles.ring(x, y, ability.radius, ability.id === 'fireArrows' ? 0xf28c28 : 0xd7ccc8);
+    this.particles.ring(x, y, ability.radius, ability.id === 'fireArrows' ? ART.flame : ART.ash);
     const scatter = (count: number, draw: (px: number, py: number) => void) => {
       for (let i = 0; i < count; i++) {
         const angle = Math.random() * Math.PI * 2;
@@ -424,24 +451,18 @@ export class GameScene extends Phaser.Scene {
     switch (ability.id) {
       case 'rockfall':
         sfx.play('baseHit');
-        scatter(9, (px, py) => this.particles.burst(px, py, 0x8a8378, 7, 170, 5, 0.6));
+        scatter(9, (px, py) => this.particles.burst(px, py, ART.rock, 7, 170, 5, 0.6));
         break;
       case 'fireArrows':
         sfx.play('fire');
-        scatter(14, (px, py) => this.particles.burst(px, py, Math.random() < 0.5 ? 0xf28c28 : 0xffd54f, 5, 120, 3.5, 0.7));
+        scatter(14, (px, py) => this.particles.burst(px, py, Math.random() < 0.5 ? ART.flame : ART.ember, 5, 120, 3.5, 0.7));
         break;
       case 'portcullis': {
         sfx.play('baseHit');
-        const size = ability.radius * 1.5;
         const g = this.add.graphics().setDepth(DEPTH.effects);
-        g.lineStyle(7, 0x5d5d5d);
-        for (let i = 0; i <= 5; i++) {
-          const offset = -size / 2 + (size / 5) * i;
-          g.lineBetween(x + offset, y - size / 2, x + offset, y + size / 2);
-          g.lineBetween(x - size / 2, y + offset, x + size / 2, y + offset);
-        }
+        drawPortcullis(g, x, y, ability.radius * 1.5);
         this.tweens.add({ targets: g, alpha: 0, delay: (ability.stun ?? 1) * 600, duration: (ability.stun ?? 1) * 400, onComplete: () => g.destroy() });
-        scatter(8, (px, py) => this.particles.burst(px, py, 0x9e9e9e, 6, 140, 4, 0.5));
+        scatter(8, (px, py) => this.particles.burst(px, py, ART.iron, 6, 140, 4, 0.5));
         break;
       }
     }
@@ -460,9 +481,9 @@ export class GameScene extends Phaser.Scene {
     this.hint = this.add
       .text(GAME_WIDTH * 0.7, this.view.bottom - 30, text, {
         fontFamily: FONT_SANS,
-        fontSize: '24px',
-        color: COLORS.text,
-        backgroundColor: '#000000aa',
+        fontSize: fontPx('body'),
+        color: UI.text,
+        backgroundColor: css(SCRIM, 0.67),
         padding: { x: 14, y: 8 },
       })
       .setOrigin(0.5)
@@ -504,7 +525,7 @@ export class GameScene extends Phaser.Scene {
 
   private openBuildMenu(slot: BuildSlot): void {
     const towers = towersForEra(this.era, this.troops);
-    const cardW = 150;
+    const cardW = 168;
     const cardH = 168;
     const gap = 12;
     const columns = Math.min(4, towers.length);
@@ -526,14 +547,15 @@ export class GameScene extends Phaser.Scene {
       const cx = -width / 2 + cardW / 2 + (i % columns) * (cardW + gap) + rowOffset;
       const cy = -height / 2 + cardH / 2 + row * (cardH + gap);
       const card = this.add.container(cx, cy);
-      const bg = this.add.rectangle(0, 0, cardW, cardH, COLORS.panel, 0.96).setStrokeStyle(3, COLORS.gold);
-      const icon = this.add.graphics();
-      drawTower(icon, id, 0, -44, 1.05);
-      const name = this.add.text(0, 6, type.name, { fontFamily: FONT_SANS, fontSize: '20px', color: COLORS.text }).setOrigin(0.5);
+      const bg = addPanel(this, 0, 0, cardW, cardH);
+      const towerSprite = findSprite(this, this.sim.level.era, 'tower', id);
+      const icon = towerSprite ? addSpriteImage(this, towerSprite, 0, -44, 1.05) : this.add.graphics();
+      if (!towerSprite) drawTower(icon as Phaser.GameObjects.Graphics, id, 0, -44, 1.05);
+      const name = this.add.text(0, 6, type.name, { fontFamily: FONT_SANS, fontSize: fontPx('body'), color: UI.text }).setOrigin(0.5);
       const kind = this.add
-        .text(0, 34, type.troop ? 'Truppen' : DAMAGE_TYPE_NAMES[type.damageType], { fontFamily: FONT_SANS, fontSize: '18px', color: COLORS.textMuted })
+        .text(0, 34, type.troop ? 'Truppen' : DAMAGE_TYPE_NAMES[type.damageType], { fontFamily: FONT_SANS, fontSize: fontPx('small'), color: UI.textMuted })
         .setOrigin(0.5);
-      const costText = this.add.text(0, 62, `${cost}`, { fontFamily: FONT_SANS, fontSize: '28px', color: COLORS.textGold }).setOrigin(0.5);
+      const costText = this.add.text(0, 62, `${cost}`, { fontFamily: FONT_SANS, fontSize: fontPx('h3'), color: UI.textAccent }).setOrigin(0.5);
       const hit = this.add.zone(0, 0, cardW, cardH).setInteractive({ useHandCursor: true });
       hit.on('pointerover', () => this.previewRange(slot, this.sim.rangeOf(type.levels[0]!.range)));
       hit.on('pointerdown', () => this.tryBuild(slot, id));
@@ -546,7 +568,7 @@ export class GameScene extends Phaser.Scene {
       for (const { card, costText, cost } of cards) {
         const affordable = this.sim.coins >= cost;
         card.setAlpha(affordable ? 1 : 0.5);
-        costText.setColor(affordable ? COLORS.textGold : COLORS.danger);
+        costText.setColor(affordable ? UI.textAccent : css(SIGNAL.danger));
       }
     };
     this.refreshPopup();
@@ -558,7 +580,7 @@ export class GameScene extends Phaser.Scene {
     if (!result.ok) {
       if (result.reason === 'notEnoughCoins') {
         sfx.play('deny');
-        this.floating.show(slot.x, slot.y - 40, 'Nicht genug Coins', COLORS.danger, 24);
+        this.floating.show(slot.x, slot.y - 40, 'Nicht genug Coins', css(SIGNAL.danger), TYPE.body);
       }
       return;
     }
@@ -581,15 +603,15 @@ export class GameScene extends Phaser.Scene {
     const stats = towerStats(tower);
     this.previewRange(slot, this.sim.towerRange(tower));
 
-    const bg = this.add.rectangle(0, 0, width, height, COLORS.panel, 0.96).setStrokeStyle(3, COLORS.gold);
+    const bg = addPanel(this, 0, 0, width, height);
     // Swallow taps on the panel background so they don't close it.
     const blocker = this.add.zone(0, 0, width, height).setInteractive();
     const maxLevel = tower.type.levels.length;
     const title = this.add
       .text(-width / 2 + 20, -height / 2 + 16, `${tower.type.name} · Stufe ${tower.level + 1}/${maxLevel}`, {
-        fontFamily: FONT_SERIF,
-        fontSize: '26px',
-        color: COLORS.textGold,
+        fontFamily: UI.fontTitle,
+        fontSize: fontPx('h3'),
+        color: UI.textAccent,
       })
       .setOrigin(0, 0);
     const parts = stats.troops
@@ -601,7 +623,7 @@ export class GameScene extends Phaser.Scene {
           ...(stats.splash ? [`Fläche ${stats.splash}`] : []),
         ];
     const info = this.add
-      .text(-width / 2 + 20, -height / 2 + 54, parts.join(' · '), { fontFamily: FONT_SANS, fontSize: '20px', color: COLORS.text })
+      .text(-width / 2 + 20, -height / 2 + 54, parts.join(' · '), { fontFamily: FONT_SANS, fontSize: fontPx('body'), color: UI.text })
       .setOrigin(0, 0);
     popup.add([bg, blocker, title, info]);
 
@@ -612,8 +634,8 @@ export class GameScene extends Phaser.Scene {
       x: -buttonW - 12,
       y: buttonY,
       width: buttonW,
-      height: 84,
-      fontSize: 20,
+      height: BUTTON.L,
+      fontSize: TYPE.body,
       label: nextCost === undefined ? 'Max. Stufe' : `Verbessern\n${nextCost}`,
       onPress: () => {
         if (this.sim.upgrade(slot.id).ok) this.reopenTowerPanel(slot);
@@ -624,8 +646,8 @@ export class GameScene extends Phaser.Scene {
           x: 0,
           y: buttonY,
           width: buttonW,
-          height: 84,
-          fontSize: 20,
+          height: BUTTON.L,
+          fontSize: TYPE.body,
           label: 'Sammel-\npunkt',
           onPress: () => this.startRally(slot),
         })
@@ -633,8 +655,8 @@ export class GameScene extends Phaser.Scene {
           x: 0,
           y: buttonY,
           width: buttonW,
-          height: 84,
-          fontSize: 20,
+          height: BUTTON.L,
+          fontSize: TYPE.body,
           label: `Ziel\n${TARGET_NAMES[tower.targeting]}`,
           onPress: () => {
             const next = TARGET_PRIORITIES[(TARGET_PRIORITIES.indexOf(tower.targeting) + 1) % TARGET_PRIORITIES.length]!;
@@ -646,8 +668,8 @@ export class GameScene extends Phaser.Scene {
       x: buttonW + 12,
       y: buttonY,
       width: buttonW,
-      height: 84,
-      fontSize: 20,
+      height: BUTTON.L,
+      fontSize: TYPE.body,
       label: `Verkaufen\n+${sellValue(tower)}`,
       onPress: () => {
         this.sim.sell(slot.id);
@@ -675,13 +697,13 @@ export class GameScene extends Phaser.Scene {
 
   private markSlot(slot: BuildSlot): void {
     this.range.clear();
-    this.range.lineStyle(3, 0xffffff, 0.7).strokeCircle(slot.x, slot.y, SLOT_RADIUS + 6);
+    this.range.lineStyle(3, SIGNAL.highlight, 0.7).strokeCircle(slot.x, slot.y, SLOT_RADIUS + 6);
   }
 
   private previewRange(slot: BuildSlot, radius: number): void {
     this.markSlot(slot);
-    this.range.fillStyle(0xffffff, 0.08).fillCircle(slot.x, slot.y, radius);
-    this.range.lineStyle(2, 0xffffff, 0.5).strokeCircle(slot.x, slot.y, radius);
+    this.range.fillStyle(SIGNAL.highlight, 0.08).fillCircle(slot.x, slot.y, radius);
+    this.range.lineStyle(2, SIGNAL.highlight, 0.5).strokeCircle(slot.x, slot.y, radius);
   }
 
   // --- Rally points ----------------------------------------------------------
@@ -700,11 +722,11 @@ export class GameScene extends Phaser.Scene {
     if (!result.ok) {
       sfx.play('deny');
       const message = result.reason === 'outOfRange' ? 'Außer Reichweite' : 'Nur auf dem Weg';
-      this.floating.show(point.x, point.y - 20, message, COLORS.danger, 24);
+      this.floating.show(point.x, point.y - 20, message, css(SIGNAL.danger), TYPE.body);
       return;
     }
     sfx.play('click');
-    this.particles.ring(result.point.x, result.point.y, ENGAGE_RADIUS, 0x64b5f6);
+    this.particles.ring(result.point.x, result.point.y, ENGAGE_RADIUS, SIGNAL.team);
     this.cancelRally();
   }
 
@@ -732,14 +754,14 @@ export class GameScene extends Phaser.Scene {
     const cx = GAME_WIDTH / 2;
     const cy = GAME_HEIGHT / 2;
     const blocker = addBlocker(this);
-    const panel = this.add.rectangle(cx, cy, 540, 380, COLORS.panel).setStrokeStyle(4, COLORS.gold);
-    const title = this.add.text(cx, cy - 130, 'Pausiert', { fontFamily: FONT_SERIF, fontSize: '52px', color: COLORS.textGold }).setOrigin(0.5);
+    const panel = addPanel(this, cx, cy, 540, 380, { alpha: 1, strokeWidth: 4 });
+    const title = this.add.text(cx, cy - 130, 'Pausiert', { fontFamily: UI.fontTitle, fontSize: fontPx('h1'), color: UI.textAccent }).setOrigin(0.5);
     const soundLabel = () => `Ton: ${sfx.enabled ? 'An' : 'Aus'}`;
     const sound: Button = new Button(this, {
       x: cx + 125,
       y: cy - 20,
       width: 220,
-      height: 76,
+      height: BUTTON.L,
       label: soundLabel(),
       onPress: () => {
         sfx.enabled = !sfx.enabled;
@@ -747,10 +769,10 @@ export class GameScene extends Phaser.Scene {
       },
     });
     const buttons = [
-      new Button(this, { x: cx - 125, y: cy - 20, width: 220, height: 76, label: 'Weiter', onPress: () => this.closePauseMenu() }),
+      new Button(this, { x: cx - 125, y: cy - 20, width: 220, height: BUTTON.L, label: 'Weiter', onPress: () => this.closePauseMenu() }),
       sound,
-      new Button(this, { x: cx - 125, y: cy + 90, width: 220, height: 76, label: 'Neustart', onPress: () => this.restart() }),
-      new Button(this, { x: cx + 125, y: cy + 90, width: 220, height: 76, label: 'Karte', onPress: () => this.scene.start('Levels') }),
+      new Button(this, { x: cx - 125, y: cy + 90, width: 220, height: BUTTON.L, label: 'Neustart', onPress: () => this.restart() }),
+      new Button(this, { x: cx + 125, y: cy + 90, width: 220, height: BUTTON.L, label: 'Karte', onPress: () => this.scene.start('Levels') }),
     ];
     this.pauseMenu = this.add.container(0, 0, [blocker, panel, title, ...buttons]).setDepth(DEPTH.overlay);
   }
@@ -765,76 +787,66 @@ export class GameScene extends Phaser.Scene {
 
   private drawTowers(): void {
     const g = this.towerGraphics.clear();
+    const sprites = this.towerSprites.begin();
     for (const tower of this.sim.towers) {
-      drawTower(g, tower.type.id, tower.x, tower.y);
+      const sprite = findSprite(this, this.sim.level.era, 'tower', tower.type.id);
+      if (sprite) sprites.draw(sprite, tower.x, tower.y);
+      else drawTower(g, tower.type.id, tower.x, tower.y);
       drawLevelPips(g, tower.x, tower.y + 36, tower.level, tower.type.levels.length);
       if (tower.rally) drawRallyFlag(g, tower.rally.x + 22, tower.rally.y, tower.type.troop!.color, 0.85);
     }
+    sprites.end();
+  }
+
+  /** Whether a unit faces left, from how it moved since the last frame. */
+  private facesLeft(key: string, x: number, seen: Set<string>): boolean {
+    seen.add(key);
+    const last = this.lastX.get(key);
+    const left = last ? (Math.abs(x - last.x) > 0.01 ? x < last.x : last.left) : false;
+    this.lastX.set(key, { x, left });
+    return left;
   }
 
   private drawUnits(): void {
     const g = this.units.clear();
     let boss: Enemy | undefined;
     const now = this.time.now / 1000;
+    const era = this.sim.level.era;
+    const sprites = this.unitSprites.begin();
+    const seen = new Set<string>();
     for (const enemy of this.sim.enemies) {
-      drawEnemy(g, enemy);
+      const sprite = findSprite(this, era, 'enemy', enemy.type.id, enemy.stunLeft > 0 ? 'idle' : 'walk');
+      const left = this.facesLeft(`e${enemy.id}`, enemy.x, seen);
+      if (sprite) sprites.draw(sprite, enemy.x, enemy.y + enemy.type.radius, { originY: 1, flipX: left, time: now, offset: enemy.id });
+      else drawEnemy(g, enemy);
       if (enemy.type.boss) boss = enemy;
-      const r = enemy.type.radius;
-      if (enemy.stunLeft > 0) {
-        // Little stars circling the head.
-        for (let k = 0; k < 3; k++) {
-          const a = now * 5 + (k * Math.PI * 2) / 3;
-          g.fillStyle(0xffd54f).fillCircle(enemy.x + Math.cos(a) * r * 0.8, enemy.y - r - 6 + Math.sin(a) * 3, 2.5);
-        }
-      }
-      if (enemy.burn) {
-        const flicker = Math.sin(now * 20 + enemy.id) * 3;
-        g.fillStyle(0xf28c28, 0.9).fillTriangle(enemy.x - 6, enemy.y - r * 0.3, enemy.x + 6, enemy.y - r * 0.3, enemy.x, enemy.y - r - 8 - flicker);
-        g.fillStyle(0xffd54f, 0.9).fillTriangle(enemy.x - 3, enemy.y - r * 0.3, enemy.x + 3, enemy.y - r * 0.3, enemy.x, enemy.y - r - flicker);
-      }
+      drawEnemyStatus(g, enemy, now);
     }
     for (const soldier of this.sim.soldiers) {
       if (soldier.respawnLeft > 0) continue;
       const tower = this.sim.towers.find((t) => t.id === soldier.towerId);
       if (!tower) continue;
-      drawSoldier(g, tower.type.id, soldier.x, soldier.y, tower.type.troop!.color, soldier.hp / soldier.maxHp);
-    }
-    for (const p of this.sim.projectiles) {
-      switch (TOWERS[p.towerType].projectile) {
-        case 'spear': {
-          const angle = Math.atan2(p.ty - p.y, p.tx - p.x);
-          g.lineStyle(3, 0xd7c9a8).lineBetween(p.x - Math.cos(angle) * 22, p.y - Math.sin(angle) * 22, p.x, p.y);
-          break;
-        }
-        case 'fire':
-          g.fillStyle(0xe25822, 0.35).fillCircle(p.x, p.y, 11);
-          g.fillStyle(0xffd54f).fillCircle(p.x, p.y, 6);
-          break;
-        case 'arrow':
-        case 'bolt': {
-          const angle = Math.atan2(p.ty - p.y, p.tx - p.x);
-          const length = TOWERS[p.towerType].projectile === 'bolt' ? 16 : 20;
-          const color = TOWERS[p.towerType].projectile === 'bolt' ? 0x5c5c66 : 0xd7c9a8;
-          g.lineStyle(TOWERS[p.towerType].projectile === 'bolt' ? 4 : 2, color);
-          g.lineBetween(p.x - Math.cos(angle) * length, p.y - Math.sin(angle) * length, p.x, p.y);
-          break;
-        }
-        case 'boulder':
-          g.fillStyle(0x000000, 0.25).fillCircle(p.x + 4, p.y + 6, 9);
-          g.fillStyle(0x7d7468).fillCircle(p.x, p.y, 9);
-          g.fillStyle(0x9c9488).fillCircle(p.x - 3, p.y - 3, 4);
-          break;
-        default:
-          g.fillStyle(0x6f6a60).fillCircle(p.x, p.y, 5);
+      const key = `s${soldier.id}`;
+      const moving = Math.abs((this.lastX.get(key)?.x ?? soldier.x) - soldier.x) > 0.01;
+      const left = this.facesLeft(key, soldier.x, seen);
+      const sprite = findSprite(this, era, 'soldier', tower.type.id, soldier.targetId !== undefined ? 'fight' : moving ? 'walk' : 'idle');
+      if (sprite) {
+        sprites.draw(sprite, soldier.x, soldier.y + 10, { originY: 1, flipX: left, time: now, offset: soldier.id });
+        drawSoldierHealth(g, soldier.x, soldier.y, soldier.hp / soldier.maxHp);
+      } else {
+        drawSoldier(g, tower.type.id, soldier.x, soldier.y, tower.type.troop!.color, soldier.hp / soldier.maxHp);
       }
     }
+    sprites.end();
+    for (const key of this.lastX.keys()) if (!seen.has(key)) this.lastX.delete(key);
+    for (const p of this.sim.projectiles) drawProjectile(g, TOWERS[p.towerType].projectile, p);
     if (boss) {
       // Boss health bar below the HUD.
       const w = 420;
       const y = this.view.top + HUD_HEIGHT + 22;
       const ratio = Math.max(0, boss.hp / boss.type.hp);
-      g.fillStyle(0x000000, 0.7).fillRect(GAME_WIDTH / 2 - w / 2 - 3, y - 3, w + 6, 18);
-      g.fillStyle(0xc62828).fillRect(GAME_WIDTH / 2 - w / 2, y, w * ratio, 12);
+      g.fillStyle(SIGNAL.shadow, 0.7).fillRect(GAME_WIDTH / 2 - w / 2 - 3, y - 3, w + 6, 18);
+      g.fillStyle(SIGNAL.bossBar).fillRect(GAME_WIDTH / 2 - w / 2, y, w * ratio, 12);
     }
   }
 
@@ -844,22 +856,22 @@ export class GameScene extends Phaser.Scene {
     switch (event.type) {
       case 'towerBuilt':
         this.drawTowers();
-        this.particles.burst(event.tower.x, event.tower.y + 10, 0x9b7a4d, 12, 140, 4);
+        this.particles.burst(event.tower.x, event.tower.y + 10, ART.dust, 12, 140, 4);
         sfx.play('build');
         break;
       case 'towerUpgraded':
         this.drawTowers();
-        this.particles.burst(event.tower.x, event.tower.y, 0xf0c674, 16, 160, 3, 0.6);
+        this.particles.burst(event.tower.x, event.tower.y, SIGNAL.coin, 16, 160, 3, 0.6);
         sfx.play('upgrade');
         break;
       case 'rallyMoved':
         this.drawTowers();
         break;
       case 'soldierSpawned':
-        this.particles.burst(event.soldier.x, event.soldier.y, 0x64b5f6, 6, 80, 2.5);
+        this.particles.burst(event.soldier.x, event.soldier.y, SIGNAL.team, 6, 80, 2.5);
         break;
       case 'soldierDied':
-        this.particles.burst(event.soldier.x, event.soldier.y, 0x90a4ae, 10, 120, 3);
+        this.particles.burst(event.soldier.x, event.soldier.y, ART.soldierDown, 10, 120, 3);
         sfx.play('baseHit');
         break;
       case 'abilityUsed':
@@ -867,8 +879,8 @@ export class GameScene extends Phaser.Scene {
         break;
       case 'towerSold':
         this.drawTowers();
-        this.particles.burst(event.tower.x, event.tower.y, 0x9b7a4d, 14, 140, 4);
-        this.floating.show(event.tower.x, event.tower.y - 30, `+${event.refund}`, COLORS.textGold, 26);
+        this.particles.burst(event.tower.x, event.tower.y, ART.dust, 14, 140, 4);
+        this.floating.show(event.tower.x, event.tower.y - 30, `+${event.refund}`, UI.textAccent, TYPE.h3);
         sfx.play('sell');
         break;
       case 'towerFired':
@@ -878,27 +890,27 @@ export class GameScene extends Phaser.Scene {
         for (const color of IMPACT_COLORS[event.damageType]) {
           this.particles.burst(event.x, event.y, color, event.splash ? 6 : 2, event.splash ? 180 : 90);
         }
-        if (event.splash) this.particles.ring(event.x, event.y, event.splash, 0xf28c28);
+        if (event.splash) this.particles.ring(event.x, event.y, event.splash, ART.flame);
         break;
       }
       case 'enemyHit': {
         const { enemy, damage, multiplier } = event;
         // Grey = resisted, orange = weak spot, white = normal.
-        const color = multiplier < 1 ? '#9e9e9e' : multiplier > 1 ? '#ffb74d' : '#ffffff';
+        const color = css(multiplier < 1 ? SIGNAL.resisted : multiplier > 1 ? SIGNAL.weak : SIGNAL.neutral);
         const x = enemy.x + (Math.random() - 0.5) * 16;
-        this.floating.show(x, enemy.y - enemy.type.radius - 8, String(Math.round(damage)), color, multiplier > 1 ? 24 : 20, 28, 600);
+        this.floating.show(x, enemy.y - enemy.type.radius - 8, String(Math.round(damage)), color, multiplier > 1 ? TYPE.body : TYPE.small, 28, 600);
         sfx.play('hit');
         break;
       }
       case 'enemyKilled':
         this.particles.burst(event.enemy.x, event.enemy.y, event.enemy.type.color, event.enemy.type.boss ? 40 : 10, 150, 3.5, 0.5);
-        this.floating.show(event.enemy.x, event.enemy.y - 30, `+${event.reward}`, COLORS.textGold, 26, 44, 900);
+        this.floating.show(event.enemy.x, event.enemy.y - 30, `+${event.reward}`, UI.textAccent, TYPE.h3, 44, 900);
         sfx.play('kill');
         break;
       case 'baseHit':
         this.cameras.main.shake(120, 0.004);
         this.tweens.add({ targets: this.baseView, scale: 1.08, duration: 80, yoyo: true });
-        this.particles.burst(this.baseView.x, this.baseView.y - 20, 0xe57373, 12, 160, 4);
+        this.particles.burst(this.baseView.x, this.baseView.y - 20, SIGNAL.hp, 12, 160, 4);
         sfx.play('baseHit');
         break;
       case 'waveStarted': {
@@ -924,10 +936,10 @@ export class GameScene extends Phaser.Scene {
   private banner(text: string): void {
     const t = this.add
       .text(GAME_WIDTH / 2, GAME_HEIGHT / 2 - 120, text, {
-        fontFamily: FONT_SERIF,
-        fontSize: '48px',
-        color: COLORS.textGold,
-        stroke: '#000000',
+        fontFamily: UI.fontTitle,
+        fontSize: fontPx('h1'),
+        color: UI.textAccent,
+        stroke: css(SIGNAL.shadow),
         strokeThickness: 6,
       })
       .setOrigin(0.5)
@@ -963,24 +975,24 @@ export class GameScene extends Phaser.Scene {
     const cx = GAME_WIDTH / 2;
     const cy = GAME_HEIGHT / 2;
     const blocker = addBlocker(this);
-    const panel = this.add.rectangle(cx, cy, 700, 420, COLORS.panel).setStrokeStyle(4, COLORS.gold);
+    const panel = addPanel(this, cx, cy, 700, 420, { alpha: 1, strokeWidth: 4 });
     const title = this.add
       .text(cx, cy - 150, won ? 'Sieg!' : 'Die Bastion ist gefallen', {
-        fontFamily: FONT_SERIF,
-        fontSize: won ? '64px' : '44px',
-        color: won ? COLORS.textGold : COLORS.danger,
+        fontFamily: UI.fontTitle,
+        fontSize: won ? fontPx('h1') : fontPx('h1'),
+        color: won ? UI.textAccent : css(SIGNAL.danger),
       })
       .setOrigin(0.5);
     const stars = this.add
-      .text(cx, cy - 78, won ? starsText(result.stars) : '', { fontFamily: FONT_SANS, fontSize: '52px', color: COLORS.textGold })
+      .text(cx, cy - 78, won ? starsText(result.stars) : '', { fontFamily: FONT_SANS, fontSize: fontPx('h1'), color: UI.textAccent })
       .setOrigin(0.5);
     const text = this.add
-      .text(cx, cy + 6, this.resultText(won, result), { fontFamily: FONT_SANS, fontSize: '24px', color: COLORS.text, align: 'center' })
+      .text(cx, cy + 6, this.resultText(won, result), { fontFamily: FONT_SANS, fontSize: fontPx('body'), color: UI.text, align: 'center' })
       .setOrigin(0.5);
 
     const hasNext = won && this.levelIndex + 1 < LEVELS.length;
     const buttonY = cy + 136;
-    const button = (x: number, label: string, onPress: () => void) => new Button(this, { x, y: buttonY, width: 200, height: 76, label, onPress });
+    const button = (x: number, label: string, onPress: () => void) => new Button(this, { x, y: buttonY, width: 200, height: BUTTON.L, label, onPress });
     const buttons = [
       button(cx - 215, 'Nochmal', () => this.restart()),
       button(cx, 'Bastion', () => this.scene.start('Base')),
@@ -1004,37 +1016,5 @@ export class GameScene extends Phaser.Scene {
     if (result.firstWin && next) lines.push(`Neues Level freigeschaltet: ${next.name}`);
     else if (!result.firstWin && result.improvedStars) lines.push('Neuer Bestwert!');
     return lines.join('\n');
-  }
-}
-
-/** The bastion at the end of the route, centred on its gate; looks different in every era. */
-function drawBase(g: Phaser.GameObjects.Graphics, era: EraId): void {
-  switch (era) {
-    case 'stone':
-      g.fillStyle(0x5d3a1a).fillRect(-55, -50, 110, 90);
-      g.fillStyle(0x8d6236);
-      for (let i = 0; i < 7; i++) g.fillTriangle(-55 + i * 16, -50, -47 + i * 16, -72, -39 + i * 16, -50);
-      g.fillStyle(0x2b1d10).fillRect(-16, 4, 32, 36);
-      g.fillStyle(0xe25822).fillCircle(30, -20, 6);
-      break;
-    case 'bronze':
-      // Mud-brick walls with a flat-roofed tower.
-      g.fillStyle(0xb08850).fillRect(-58, -40, 116, 80);
-      g.fillStyle(0xc9a66b).fillRect(-58, -48, 116, 10);
-      g.fillStyle(0xb08850).fillRect(10, -80, 40, 42);
-      g.fillStyle(0xc9a66b).fillRect(6, -86, 48, 8);
-      g.fillStyle(0x3a2a1c).fillRect(-16, 2, 32, 38).fillRect(24, -70, 12, 14);
-      g.fillStyle(0xcd7f32).fillRect(-30, -30, 10, 10).fillRect(-50, -30, 10, 10);
-      break;
-    default:
-      // Stone keep with battlements and a banner.
-      g.fillStyle(0x6a665e).fillRect(-60, -46, 120, 86);
-      g.fillStyle(0x8f8a80).fillRect(-54, -40, 108, 74);
-      g.fillStyle(0x6a665e);
-      for (let i = 0; i < 6; i++) g.fillRect(-60 + i * 22, -58, 14, 14);
-      g.fillStyle(0x2b1d10).fillRoundedRect(-16, 0, 32, 40, { tl: 16, tr: 16, bl: 0, br: 0 });
-      g.lineStyle(3, 0x4a2f15).lineBetween(40, -58, 40, -96);
-      g.fillStyle(0xb71c1c).fillTriangle(40, -96, 66, -88, 40, -80);
-      break;
   }
 }
