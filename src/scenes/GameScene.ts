@@ -1,5 +1,9 @@
 import Phaser from 'phaser';
+import { haptics } from '../audio/haptics';
+import { music } from '../audio/music';
 import { sfx } from '../audio/sfx';
+import { loadSettings } from '../settings';
+import { addStat, flushStats } from '../stats';
 import { ENEMIES } from '../config/enemies';
 import { GAME_HEIGHT, GAME_WIDTH } from '../config/game';
 import { BUILDINGS } from '../config/base';
@@ -7,6 +11,7 @@ import { LEVELS } from '../config/levels';
 import { getEra, type EraId } from '../config/eras';
 import { DAMAGE_TYPE_NAMES, TARGET_NAMES, TOWERS, towersForEra } from '../config/towers';
 import {
+  baseModifiers,
   buildCost,
   ENGAGE_RADIUS,
   Game,
@@ -25,7 +30,10 @@ import { ABILITIES } from '../config/abilities';
 import { RESEARCH } from '../config/research';
 import { Path } from '../core/path';
 import type { AbilityDefinition, AbilityId, BuildSlot, TowerTypeId } from '../core/types';
-import { loadGame, saveGame } from '../storage';
+import { clearRun, loadEndlessRecords, loadGame, loadRun, markTutorialDone, saveEndlessRecord, saveGame, saveRun } from '../storage';
+import { endlessLevel, endlessReward } from '../core/endless';
+import { TUTORIAL_ABILITY, TUTORIAL_LEVEL, TUTORIAL_STEPS } from '../config/tutorial';
+import { TutorialProgress, type TutorialSignal } from '../core/tutorial';
 import { Button } from '../ui/Button';
 import { addPanel } from '../ui/Panel';
 import {
@@ -71,6 +79,20 @@ interface AbilityView {
 export class GameScene extends Phaser.Scene {
   private sim!: Game;
   private levelIndex = 0;
+  /** Continue the saved run of this level instead of starting fresh. */
+  private resume = false;
+  /** Playing the tutorial instead of a campaign level. */
+  private isTutorial = false;
+  /** The era of an endless run, if this is one. */
+  private endlessEra?: EraId;
+  /** The endless record when the run started. */
+  private endlessBest = 0;
+  private tutorial?: TutorialProgress;
+  private tutorialMarker?: Phaser.GameObjects.Graphics;
+  /** The last run state written to storage, to write only on change. */
+  private savedRun = '';
+  /** Fewer effects: no damage numbers and no camera shake. */
+  private reducedEffects = false;
   /** The bastion's era: decides which towers can be built. */
   private era: EraId = 'stone';
   private view!: View;
@@ -85,7 +107,9 @@ export class GameScene extends Phaser.Scene {
   private towerSprites!: SpriteLayer;
   private unitSprites!: SpriteLayer;
   /** Last x of each unit, to face sprites the way they walk. */
-  private lastX = new Map<string, { x: number; left: boolean }>();
+  /** Last x and facing per unit (enemy ids even, soldier ids odd), reused every frame. */
+  private lastX = new Map<number, { x: number; left: boolean }>();
+  private seenUnits = new Set<number>();
   private baseView!: Phaser.GameObjects.Container;
   private particles!: Particles;
   private floating!: FloatingTexts;
@@ -112,21 +136,39 @@ export class GameScene extends Phaser.Scene {
     super('Game');
   }
 
-  init(data: { levelIndex?: number }): void {
-    this.levelIndex = Phaser.Math.Clamp(data.levelIndex ?? 0, 0, LEVELS.length - 1);
+  init(data: { levelIndex?: number; resume?: boolean; tutorial?: boolean; endless?: EraId }): void {
+    // An endless run plays on the map of its era's last level.
+    const endlessBase = data.endless ? LEVELS.findLastIndex((l) => l.era === data.endless) : -1;
+    this.endlessEra = endlessBase >= 0 ? data.endless : undefined;
+    this.levelIndex = Phaser.Math.Clamp(endlessBase >= 0 ? endlessBase : (data.levelIndex ?? 0), 0, LEVELS.length - 1);
+    this.resume = data.resume ?? false;
+    this.isTutorial = data.tutorial ?? false;
   }
 
   create(): void {
     // Scenes are reused on restart, so all state is reset here.
     const save = loadGame();
-    useEraTheme(this, LEVELS[this.levelIndex]!.era);
+    const level = this.isTutorial ? TUTORIAL_LEVEL : this.endlessEra ? endlessLevel(LEVELS[this.levelIndex]!) : LEVELS[this.levelIndex]!;
+    this.endlessBest = this.endlessEra ? (loadEndlessRecords()[this.endlessEra] ?? 0) : 0;
+    useEraTheme(this, level.era);
     this.era = save.era;
     this.troops = troopsUnlocked(save);
     this.rallyFor = undefined;
     this.aiming = undefined;
     this.abilityViews = [];
-    const modifiers = modifiersFor(save, BUILDINGS, RESEARCH, Object.values(ABILITIES));
-    this.sim = new Game(LEVELS[this.levelIndex]!, { enemies: ENEMIES, towers: TOWERS, abilities: ABILITIES }, modifiers);
+    // The tutorial plays without campaign bonuses, with the ability it teaches.
+    const modifiers = this.isTutorial
+      ? { ...baseModifiers(), abilities: [TUTORIAL_ABILITY] }
+      : modifiersFor(save, BUILDINGS, RESEARCH, Object.values(ABILITIES));
+    const catalog = { enemies: ENEMIES, towers: TOWERS, abilities: ABILITIES };
+    const run = this.resume && !this.isTutorial ? loadRun() : undefined;
+    this.sim = run?.levelId === level.id ? Game.restore(level, catalog, modifiers, run) : new Game(level, catalog, modifiers);
+    // Only one run is kept: starting a level replaces any other saved run. The tutorial leaves it alone.
+    if (!this.isTutorial && (!run || run.levelId !== level.id)) clearRun();
+    this.tutorial = undefined;
+    this.tutorialMarker = undefined;
+    this.savedRun = '';
+    this.reducedEffects = loadSettings().reducedEffects;
     this.view = computeView(this);
     this.layoutHud = [];
     this.accumulator = 0;
@@ -144,15 +186,26 @@ export class GameScene extends Phaser.Scene {
     this.towerSprites = new SpriteLayer(this, DEPTH.towers - 0.1);
     this.unitSprites = new SpriteLayer(this, DEPTH.units - 0.1);
     this.lastX = new Map();
+    this.seenUnits = new Set();
     this.towerGraphics = this.add.graphics().setDepth(DEPTH.towers);
     this.units = this.add.graphics().setDepth(DEPTH.units);
     ensureEraSprites(this, this.sim.level.era, () => this.drawTowers());
+    // A resumed run starts with towers already standing.
+    this.drawTowers();
     this.range = this.add.graphics().setDepth(DEPTH.range);
     this.particles = new Particles(this, DEPTH.effects);
     this.floating = new FloatingTexts(this, DEPTH.effects);
     this.createHud();
-    if (this.levelIndex === 0) this.showHint('Tippe auf einen Bauplatz, um einen Turm zu bauen');
-    else this.hintStage = 2;
+    if (this.isTutorial) {
+      this.hintStage = 2;
+      this.tutorial = new TutorialProgress(TUTORIAL_STEPS);
+      this.tutorialMarker = this.add.graphics().setDepth(DEPTH.hud + 1);
+      this.showTutorialStep();
+    } else if (this.levelIndex === 0 && this.sim.wave === 0 && this.sim.towers.length === 0) {
+      this.showHint('Tippe auf einen Bauplatz, um einen Turm zu bauen');
+    } else {
+      this.hintStage = 2;
+    }
 
     attachViewport(this, (view) => {
       this.view = view;
@@ -168,9 +221,13 @@ export class GameScene extends Phaser.Scene {
 
     // Pause automatically when the app goes to the background (home button, call, tab switch).
     const onVisibility = () => {
-      if (document.hidden && this.sim.status === 'running') this.openPauseMenu();
+      if (!document.hidden) return;
+      this.persistRun();
+      flushStats();
+      if (this.sim.status === 'running') this.openPauseMenu();
     };
     document.addEventListener('visibilitychange', onVisibility);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => flushStats());
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => document.removeEventListener('visibilitychange', onVisibility));
   }
 
@@ -179,13 +236,16 @@ export class GameScene extends Phaser.Scene {
       const speed = SPEEDS[this.speedIndex]!;
       // Fixed simulation steps; clamp long frames (slow device) to avoid a spiral of death.
       this.accumulator += Math.min(delta / 1000, 0.25) * speed;
+      if (this.sim.status === 'running') addStat('playSeconds', Math.min(delta / 1000, 0.25));
       while (this.accumulator >= TICK) {
         for (const event of this.sim.update(TICK)) this.handleEvent(event);
         this.accumulator -= TICK;
       }
       this.particles.update(Math.min(delta / 1000, 0.1));
+      this.persistRun();
     }
     this.drawUnits();
+    this.drawTutorialMarker();
     this.refreshHud();
     this.refreshAbilities();
     this.refreshPopup?.();
@@ -316,6 +376,7 @@ export class GameScene extends Phaser.Scene {
       onPress: () => {
         this.speedIndex = (this.speedIndex + 1) % SPEEDS.length;
         this.speedButton.setLabel(`${SPEEDS[this.speedIndex]}×`);
+        this.tutorialSignal('speedChanged');
       },
     }).setDepth(DEPTH.hud);
 
@@ -416,6 +477,7 @@ export class GameScene extends Phaser.Scene {
     sfx.play('click');
     this.aiming = ability;
     this.showHint(`${ability.name}: Tippe auf das Ziel`);
+    this.tutorialSignal('abilityAiming');
   }
 
   private previewAbility(x: number, y: number): void {
@@ -471,7 +533,9 @@ export class GameScene extends Phaser.Scene {
   private refreshHud(): void {
     this.coinsLabel.setAmount(this.sim.coins);
     this.hpText.setText(`${this.sim.baseHp}/${this.sim.maxBaseHp}`);
-    this.waveText.setText(`Welle ${this.sim.wave}/${this.sim.totalWaves}`);
+    this.waveText.setText(
+      this.endlessEra ? `Welle ${this.sim.wave} · Rekord ${Math.max(this.endlessBest, this.sim.isCalm ? this.sim.wave : this.sim.wave - 1)}` : `Welle ${this.sim.wave}/${this.sim.totalWaves}`,
+    );
     this.waveButton.setLabel(this.sim.wave === 0 ? 'Erste Welle ▶' : 'Nächste Welle ▶');
     this.waveButton.setEnabled(this.sim.canStartWave);
   }
@@ -479,12 +543,14 @@ export class GameScene extends Phaser.Scene {
   private showHint(text: string): void {
     this.hint?.destroy();
     this.hint = this.add
-      .text(GAME_WIDTH * 0.7, this.view.bottom - 30, text, {
+      .text(this.isTutorial ? GAME_WIDTH / 2 : GAME_WIDTH * 0.7, this.view.bottom - 30, text, {
         fontFamily: FONT_SANS,
         fontSize: fontPx('body'),
         color: UI.text,
         backgroundColor: css(SCRIM, 0.67),
         padding: { x: 14, y: 8 },
+        wordWrap: { width: 1000 },
+        align: 'center',
       })
       .setOrigin(0.5)
       .setDepth(DEPTH.hud);
@@ -493,6 +559,7 @@ export class GameScene extends Phaser.Scene {
   private hideHint(): void {
     this.hint?.destroy();
     this.hint = undefined;
+    if (this.tutorial && !this.tutorial.finished && !this.sim.isOver) this.showTutorialStep();
   }
 
   // --- Building and tower management ----------------------------------------
@@ -524,6 +591,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private openBuildMenu(slot: BuildSlot): void {
+    this.tutorialSignal('buildMenu');
     const towers = towersForEra(this.era, this.troops);
     const cardW = 168;
     const cardH = 168;
@@ -592,6 +660,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private openTowerPanel(slot: BuildSlot, tower: Tower): void {
+    this.tutorialSignal('towerPanel');
     if (this.hintStage === 1) {
       this.hintStage = 2;
       this.hideHint();
@@ -756,7 +825,7 @@ export class GameScene extends Phaser.Scene {
     const blocker = addBlocker(this);
     const panel = addPanel(this, cx, cy, 540, 380, { alpha: 1, strokeWidth: 4 });
     const title = this.add.text(cx, cy - 130, 'Pausiert', { fontFamily: UI.fontTitle, fontSize: fontPx('h1'), color: UI.textAccent }).setOrigin(0.5);
-    const soundLabel = () => `Ton: ${sfx.enabled ? 'An' : 'Aus'}`;
+    const soundLabel = () => `Ton: ${sfx.enabled || music.enabled ? 'An' : 'Aus'}`;
     const sound: Button = new Button(this, {
       x: cx + 125,
       y: cy - 20,
@@ -764,7 +833,9 @@ export class GameScene extends Phaser.Scene {
       height: BUTTON.L,
       label: soundLabel(),
       onPress: () => {
-        sfx.enabled = !sfx.enabled;
+        const on = !(sfx.enabled || music.enabled);
+        sfx.enabled = on;
+        music.enabled = on;
         sound.setLabel(soundLabel());
       },
     });
@@ -799,12 +870,16 @@ export class GameScene extends Phaser.Scene {
   }
 
   /** Whether a unit faces left, from how it moved since the last frame. */
-  private facesLeft(key: string, x: number, seen: Set<string>): boolean {
+  private facesLeft(key: number, x: number, seen: Set<number>): boolean {
     seen.add(key);
     const last = this.lastX.get(key);
-    const left = last ? (Math.abs(x - last.x) > 0.01 ? x < last.x : last.left) : false;
-    this.lastX.set(key, { x, left });
-    return left;
+    if (!last) {
+      this.lastX.set(key, { x, left: false });
+      return false;
+    }
+    if (Math.abs(x - last.x) > 0.01) last.left = x < last.x;
+    last.x = x;
+    return last.left;
   }
 
   private drawUnits(): void {
@@ -813,10 +888,11 @@ export class GameScene extends Phaser.Scene {
     const now = this.time.now / 1000;
     const era = this.sim.level.era;
     const sprites = this.unitSprites.begin();
-    const seen = new Set<string>();
+    const seen = this.seenUnits;
+    seen.clear();
     for (const enemy of this.sim.enemies) {
       const sprite = findSprite(this, era, 'enemy', enemy.type.id, enemy.stunLeft > 0 ? 'idle' : 'walk');
-      const left = this.facesLeft(`e${enemy.id}`, enemy.x, seen);
+      const left = this.facesLeft(enemy.id * 2, enemy.x, seen);
       if (sprite) sprites.draw(sprite, enemy.x, enemy.y + enemy.type.radius, { originY: 1, flipX: left, time: now, offset: enemy.id });
       else drawEnemy(g, enemy);
       if (enemy.type.boss) boss = enemy;
@@ -826,7 +902,7 @@ export class GameScene extends Phaser.Scene {
       if (soldier.respawnLeft > 0) continue;
       const tower = this.sim.towers.find((t) => t.id === soldier.towerId);
       if (!tower) continue;
-      const key = `s${soldier.id}`;
+      const key = soldier.id * 2 + 1;
       const moving = Math.abs((this.lastX.get(key)?.x ?? soldier.x) - soldier.x) > 0.01;
       const left = this.facesLeft(key, soldier.x, seen);
       const sprite = findSprite(this, era, 'soldier', tower.type.id, soldier.targetId !== undefined ? 'fight' : moving ? 'walk' : 'idle');
@@ -855,11 +931,16 @@ export class GameScene extends Phaser.Scene {
   private handleEvent(event: GameEvent): void {
     switch (event.type) {
       case 'towerBuilt':
+        this.tutorialSignal('towerBuilt');
+        addStat('towersBuilt');
+        haptics.play('build');
         this.drawTowers();
         this.particles.burst(event.tower.x, event.tower.y + 10, ART.dust, 12, 140, 4);
         sfx.play('build');
         break;
       case 'towerUpgraded':
+        this.tutorialSignal('towerUpgraded');
+        haptics.play('build');
         this.drawTowers();
         this.particles.burst(event.tower.x, event.tower.y, SIGNAL.coin, 16, 160, 3, 0.6);
         sfx.play('upgrade');
@@ -875,6 +956,9 @@ export class GameScene extends Phaser.Scene {
         sfx.play('baseHit');
         break;
       case 'abilityUsed':
+        this.tutorialSignal('abilityUsed');
+        addStat('abilitiesUsed');
+        haptics.play('ability');
         this.abilityEffect(event.ability, event.x, event.y);
         break;
       case 'towerSold':
@@ -898,35 +982,50 @@ export class GameScene extends Phaser.Scene {
         // Grey = resisted, orange = weak spot, white = normal.
         const color = css(multiplier < 1 ? SIGNAL.resisted : multiplier > 1 ? SIGNAL.weak : SIGNAL.neutral);
         const x = enemy.x + (Math.random() - 0.5) * 16;
-        this.floating.show(x, enemy.y - enemy.type.radius - 8, String(Math.round(damage)), color, multiplier > 1 ? TYPE.body : TYPE.small, 28, 600);
+        if (!this.reducedEffects) this.floating.show(x, enemy.y - enemy.type.radius - 8, String(Math.round(damage)), color, multiplier > 1 ? TYPE.body : TYPE.small, 28, 600);
         sfx.play('hit');
         break;
       }
       case 'enemyKilled':
+        addStat('enemiesDefeated');
+        if (event.enemy.type.boss) addStat('bossesDefeated');
         this.particles.burst(event.enemy.x, event.enemy.y, event.enemy.type.color, event.enemy.type.boss ? 40 : 10, 150, 3.5, 0.5);
         this.floating.show(event.enemy.x, event.enemy.y - 30, `+${event.reward}`, UI.textAccent, TYPE.h3, 44, 900);
         sfx.play('kill');
         break;
       case 'baseHit':
-        this.cameras.main.shake(120, 0.004);
+        if (!this.reducedEffects) this.cameras.main.shake(120, 0.004);
+        haptics.play('baseHit');
         this.tweens.add({ targets: this.baseView, scale: 1.08, duration: 80, yoyo: true });
         this.particles.burst(this.baseView.x, this.baseView.y - 20, SIGNAL.hp, 12, 160, 4);
         sfx.play('baseHit');
         break;
       case 'waveStarted': {
-        const boss = this.sim.level.waves[event.wave - 1]!.groups.map((g) => ENEMIES[g.enemy]).find((e) => e.boss);
+        this.tutorialSignal('waveStarted');
+        const boss = this.sim.waveAt(event.wave)!.groups.map((g) => ENEMIES[g.enemy]).find((e) => e.boss);
         this.banner(boss ? `Welle ${event.wave} · Achtung, ${boss.name}!` : `Welle ${event.wave}`);
         sfx.play('wave');
         break;
       }
       case 'waveCleared':
+        this.tutorialSignal('waveCleared');
+        addStat('wavesCleared');
         this.banner(`Welle ${event.wave} überstanden · +${event.bonus}`);
         break;
       case 'won':
+        this.tutorialSignal('won');
+        if (!this.isTutorial) clearRun();
+        addStat('levelsWon');
+        flushStats();
+        haptics.play('won');
         sfx.play('won');
         this.showResult(true);
         break;
       case 'lost':
+        if (!this.isTutorial) clearRun();
+        if (!this.endlessEra) addStat('levelsLost');
+        flushStats();
+        haptics.play('lost');
         sfx.play('lost');
         this.showResult(false);
         break;
@@ -956,12 +1055,118 @@ export class GameScene extends Phaser.Scene {
   }
 
   private restart(): void {
-    this.scene.restart({ levelIndex: this.levelIndex });
+    if (!this.isTutorial) clearRun();
+    this.scene.restart({ levelIndex: this.levelIndex, tutorial: this.isTutorial, endless: this.endlessEra });
+  }
+
+  // --- Tutorial ----------------------------------------------------------
+
+  private tutorialSignal(signal: TutorialSignal): void {
+    if (this.tutorial?.signal(signal, this.sim)) this.showTutorialStep();
+  }
+
+  private showTutorialStep(): void {
+    const step = this.tutorial?.step;
+    if (!step) return;
+    // Not via showHint's caller chain: hideHint would call back here.
+    this.showHint(step.text);
+  }
+
+  /** A pulsing ring around whatever the current step is about. */
+  private drawTutorialMarker(): void {
+    const g = this.tutorialMarker;
+    if (!g) return;
+    g.clear();
+    const target = this.tutorial?.step?.target;
+    if (!target || this.sim.isOver || this.pauseMenu) return;
+    const pulse = 0.5 + 0.5 * Math.sin(this.time.now / 180);
+    g.lineStyle(4, SIGNAL.highlight, 0.45 + 0.5 * pulse);
+    const grow = 4 + pulse * 6;
+    switch (target.kind) {
+      case 'slot': {
+        const slot = this.sim.level.slots.find((s) => s.id === target.slotId);
+        if (slot) g.strokeCircle(slot.x, slot.y, SLOT_RADIUS + 8 + grow);
+        break;
+      }
+      case 'firstTower': {
+        const tower = this.sim.towers[0];
+        if (tower) g.strokeCircle(tower.x, tower.y, SLOT_RADIUS + 8 + grow);
+        break;
+      }
+      case 'waveButton':
+        g.strokeRect(this.waveButton.x - 125 - grow, this.waveButton.y - BUTTON.S / 2 - grow, 250 + 2 * grow, BUTTON.S + 2 * grow);
+        break;
+      case 'speedButton':
+        g.strokeRect(this.speedButton.x - 42 - grow, this.speedButton.y - BUTTON.S / 2 - grow, 84 + 2 * grow, BUTTON.S + 2 * grow);
+        break;
+      case 'ability': {
+        const view = this.abilityViews[0];
+        if (view) g.strokeCircle(view.container.x, view.container.y, view.radius + 4 + grow);
+        break;
+      }
+      case 'none':
+        break;
+    }
+  }
+
+  /**
+   * Saves the run whenever it is calm (between waves) and something that
+   * matters changed. Ability cooldowns alone do not trigger a write.
+   */
+  private persistRun(): void {
+    if (this.isTutorial) return;
+    const run = this.sim.snapshot();
+    if (!run) return;
+    const key = JSON.stringify({ ...run, abilityCooldowns: undefined });
+    if (key === this.savedRun) return;
+    this.savedRun = key;
+    saveRun(run);
+    flushStats();
+  }
+
+  /** The end of the tutorial: no campaign reward, straight on to the first level. */
+  private showTutorialResult(won: boolean): void {
+    if (won) markTutorialDone();
+    const cx = GAME_WIDTH / 2;
+    const cy = GAME_HEIGHT / 2;
+    const blocker = addBlocker(this);
+    const panel = addPanel(this, cx, cy, 700, 380, { alpha: 1, strokeWidth: 4 });
+    const title = this.add
+      .text(cx, cy - 120, won ? 'Geschafft!' : 'Die Bastion ist gefallen', {
+        fontFamily: UI.fontTitle,
+        fontSize: fontPx('h1'),
+        color: won ? UI.textAccent : css(SIGNAL.danger),
+      })
+      .setOrigin(0.5);
+    const text = this.add
+      .text(
+        cx,
+        cy - 20,
+        won
+          ? 'Du kennst jetzt die Grundlagen.\nMit Coins aus den Leveln baust du später deine Bastion aus.'
+          : 'Kein Problem, das war nur die Übung.\nVersuche es mit einem Turm mehr.',
+        { fontFamily: FONT_SANS, fontSize: fontPx('body'), color: UI.text, align: 'center' },
+      )
+      .setOrigin(0.5);
+    const button = (x: number, label: string, onPress: () => void) =>
+      new Button(this, { x, y: cy + 110, width: 280, height: BUTTON.L, label, onPress });
+    const buttons = won
+      ? [button(cx - 150, 'Menü', () => this.scene.start('Menu')), button(cx + 150, 'Erstes Level ▶', () => this.scene.start('Game', { levelIndex: 0 }))]
+      : [button(cx - 150, 'Menü', () => this.scene.start('Menu')), button(cx + 150, 'Nochmal', () => this.restart())];
+    this.add.container(0, 0, [blocker, panel, title, text, ...buttons]).setDepth(DEPTH.overlay);
   }
 
   private showResult(won: boolean): void {
     this.closePopup();
     this.hideHint();
+    if (this.isTutorial) {
+      this.showTutorialResult(won);
+      return;
+    }
+    if (this.endlessEra) {
+      this.showEndlessResult(this.endlessEra);
+      return;
+    }
 
     const save = loadGame();
     const result = recordResult(save, this.sim.level, {
@@ -1001,6 +1206,47 @@ export class GameScene extends Phaser.Scene {
         : button(cx + 215, 'Karte', () => this.scene.start('Levels')),
     ];
     this.add.container(0, 0, [blocker, panel, title, stars, text, ...buttons]).setDepth(DEPTH.overlay);
+  }
+
+  /** The end of an endless run: waves survived, the record and coins for new ground. */
+  private showEndlessResult(era: EraId): void {
+    const cleared = Math.max(0, this.sim.wave - 1);
+    const reward = endlessReward(this.endlessBest, cleared);
+    const record = cleared > this.endlessBest;
+    if (record) saveEndlessRecord(era, cleared);
+    if (reward > 0) {
+      const save = loadGame();
+      save.coins += reward;
+      saveGame(save);
+    }
+    const lines = [record ? `Neuer Rekord! (bisher ${this.endlessBest})` : `Rekord: ${this.endlessBest} Wellen`];
+    if (reward > 0) lines.push(`+${reward} Coins für die Bastion`);
+    else lines.push('Coins gibt es für jede Welle über deinem Rekord.');
+
+    const cx = GAME_WIDTH / 2;
+    const cy = GAME_HEIGHT / 2;
+    const blocker = addBlocker(this);
+    const panel = addPanel(this, cx, cy, 700, 420, { alpha: 1, strokeWidth: 4 });
+    const title = this.add
+      .text(cx, cy - 150, 'Die Bastion ist gefallen', { fontFamily: UI.fontTitle, fontSize: fontPx('h1'), color: css(SIGNAL.danger) })
+      .setOrigin(0.5);
+    const waves = this.add
+      .text(cx, cy - 72, `${cleared} ${cleared === 1 ? 'Welle' : 'Wellen'} überstanden`, {
+        fontFamily: UI.fontTitle,
+        fontSize: fontPx('h2'),
+        color: record ? UI.textAccent : UI.text,
+      })
+      .setOrigin(0.5);
+    const text = this.add
+      .text(cx, cy + 14, lines.join('\n'), { fontFamily: FONT_SANS, fontSize: fontPx('body'), color: UI.text, align: 'center' })
+      .setOrigin(0.5);
+    const button = (x: number, label: string, onPress: () => void) => new Button(this, { x, y: cy + 136, width: 200, height: BUTTON.L, label, onPress });
+    const buttons = [
+      button(cx - 215, 'Nochmal', () => this.restart()),
+      button(cx, 'Bastion', () => this.scene.start('Base')),
+      button(cx + 215, 'Karte', () => this.scene.start('Levels', { era })),
+    ];
+    this.add.container(0, 0, [blocker, panel, title, waves, text, ...buttons]).setDepth(DEPTH.overlay);
   }
 
   private resultText(won: boolean, result: RecordedResult): string {

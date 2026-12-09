@@ -31,13 +31,23 @@ export class Path {
 
   /** Position at `distance` along the path, clamped to its ends. */
   positionAt(distance: number): Point {
+    return this.placeAt(distance, { x: 0, y: 0 });
+  }
+
+  /** Like `positionAt`, but writes into `out` instead of creating a point (per-tick use). */
+  placeAt<T extends Point>(distance: number, out: T): T {
     const d = Math.min(Math.max(distance, 0), this.length);
-    const segment = this.segments.find((s) => d <= s.start + s.length) ?? this.segments.at(-1)!;
+    let segment = this.segments[this.segments.length - 1]!;
+    for (const s of this.segments) {
+      if (d <= s.start + s.length) {
+        segment = s;
+        break;
+      }
+    }
     const t = segment.length === 0 ? 0 : (d - segment.start) / segment.length;
-    return {
-      x: segment.from.x + (segment.to.x - segment.from.x) * t,
-      y: segment.from.y + (segment.to.y - segment.from.y) * t,
-    };
+    out.x = segment.from.x + (segment.to.x - segment.from.x) * t;
+    out.y = segment.from.y + (segment.to.y - segment.from.y) * t;
+    return out;
   }
 
   /** Shortest distance from `point` to any part of the path. */

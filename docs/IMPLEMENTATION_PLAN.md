@@ -213,12 +213,34 @@ Jeder Meilenstein endet mit einer spielbaren, auf GitHub Pages deployten Version
   Coin-Fluss der Kampagne nicht erreichbar; Presets angepasst, Bronzezeit 1 etwas schwerer
 - Offen: Fähigkeiten für spätere Zeitalter (Artillerieschlag, Orbitallaser)
 
-### M7 – Politur und Veröffentlichung
-- Echte Grafik (Sprite-Atlanten je Zeitalter), Musik, Soundeinstellungen
-- Mobile-Feinschliff: Haptik (`navigator.vibrate`), Grafikstufen, Akkuverbrauch, Tests auf mehreren Geräten
-- Tutorial-Level, Einstellungen, Statistiken
-- Endlos-Modus als Langzeitziel
-- Performance: Objekt-Pools für Projektile/Gegner, Asset-Preloading mit Ladebalken
+### M7 – Politur und Veröffentlichung (in Arbeit)
+Erledigt:
+- Laufendes Level wird zwischen den Wellen gespeichert (`Game.snapshot`/`Game.restore`, eigener
+  Speicherplatz `lastbastion.run`). Fortsetzen geht aus dem Menü oder über die Levelkarte. Sieg,
+  Niederlage und Neustart löschen den Stand. Der Kampagnen-Fortschritt wurde schon vorher gespeichert.
+- Einstellungen: Soundeffekte, Musik, Vibration, reduzierte Effekte (weniger Partikel, keine
+  Schadenszahlen, kein Wackeln), Fortschritt löschen mit Bestätigung
+- Musik je Zeitalter, live erzeugt mit Web Audio (Trommel, Bordun, Melodie in der Tonleiter der
+  Ära), pausiert im Hintergrund
+- Vibration (`navigator.vibrate`) bei Bau, Treffern auf die Basis, Fähigkeiten, Sieg und Niederlage
+- Statistik (Gegner, Bosse, Wellen, Level, Türme, Fähigkeiten, Spielzeit). Sie bleibt beim
+  Zurücksetzen erhalten.
+- Sprite-Pipeline mit Atlanten je Ära, Ladebalken beim Start
+- Tutorial-Level „Übungsplatz“ (3 Wellen, eigene Karte, `src/config/tutorial.ts`). Schritte führen
+  durch Bauen, Welle starten, Verbessern, Fähigkeit und Tempo, ein pulsierender Ring zeigt das Ziel.
+  Wer vorgreift, überspringt Schritte (`TutorialProgress`). Neue Spieler landen über „Spielen“
+  direkt darin, in den Einstellungen lässt es sich wiederholen. Keine Belohnung, kein Spielstand.
+- Endlos-Modus je Ära auf der Karte ihres letzten Levels, frei sobald dieses gewonnen ist
+  (`src/core/endless.ts`). Er beginnt mit den Wellen des Levels und wiederholt dann dessen letzte
+  drei mit mehr Gegnern und mehr Leben; alle 10 Wellen kommt der Boss des Levels dazu. Rekord je Ära
+  (`lastbastion.endless`), Coins nur für Wellen über dem Rekord. Fortsetzen wie bei Leveln.
+- Weniger Speichermüll pro Tick gegen Ruckler auf Mobilgeräten: Projektile und Partikel kommen
+  aus einem `Pool` (`src/core/pool.ts`), Gegnerpositionen werden in place geschrieben
+  (`Path.placeAt`), Zielsuche und Schleifen ohne Listenkopien, Blickrichtung ohne neue Keys pro
+  Frame. Gleicher Spielablauf, in einer Medieval-Simulation rund 30 % weniger GC-Läufe.
+
+Offen:
+- Echte Grafik (Bilder für die Atlanten), Tests auf mehreren Geräten
 
 ## Arbeitsweise
 

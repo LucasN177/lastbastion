@@ -104,6 +104,8 @@ export interface SpawnGroup {
 
 export interface WaveDefinition {
   groups: SpawnGroup[];
+  /** Enemy health multiplier for this wave (endless runs); 1 if missing. */
+  hpScale?: number;
 }
 
 export interface BuildSlot extends Point {
@@ -121,6 +123,8 @@ export interface LevelDefinition {
   waves: WaveDefinition[];
   startCoins: number;
   baseHp: number;
+  /** An endless run: after `waves` it keeps generating tougher ones. */
+  endless?: boolean;
 }
 
 export type BuildingId = 'palisade' | 'smithy' | 'market' | 'barracks';

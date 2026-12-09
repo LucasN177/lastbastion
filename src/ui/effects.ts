@@ -1,3 +1,5 @@
+import { Pool } from '../core/pool';
+import { loadSettings } from '../settings';
 import Phaser from 'phaser';
 import { css, FONT_SANS, fontPx, SIGNAL, TYPE } from './theme';
 
@@ -27,17 +29,39 @@ export class Particles {
   private readonly g: Phaser.GameObjects.Graphics;
   private readonly particles: Particle[] = [];
   private readonly rings: Ring[] = [];
+  private readonly pool = new Pool<Particle>(() => ({ x: 0, y: 0, vx: 0, vy: 0, life: 0, maxLife: 0, size: 0, color: 0 }), MAX_PARTICLES);
+  /** Oldest live particle, replaced first when the cap is reached. */
+  private oldest = 0;
+
+  /** Share of particles drawn; lower with reduced effects. */
+  private readonly density = loadSettings().reducedEffects ? 0.35 : 1;
 
   constructor(scene: Phaser.Scene, depth: number) {
     this.g = scene.add.graphics().setDepth(depth);
   }
 
   burst(x: number, y: number, color: number, count: number, speed = 120, size = 3, life = 0.4): void {
-    for (let i = 0; i < count; i++) {
-      if (this.particles.length >= MAX_PARTICLES) this.particles.shift();
+    const shown = Math.max(1, Math.round(count * this.density));
+    for (let i = 0; i < shown; i++) {
+      let p: Particle;
+      if (this.particles.length >= MAX_PARTICLES) {
+        // At the cap, recycle a live particle in place (round robin) instead of shifting the array.
+        p = this.particles[this.oldest]!;
+        this.oldest = (this.oldest + 1) % MAX_PARTICLES;
+      } else {
+        p = this.pool.acquire();
+        this.particles.push(p);
+      }
       const angle = Math.random() * Math.PI * 2;
       const v = speed * (0.4 + Math.random() * 0.6);
-      this.particles.push({ x, y, vx: Math.cos(angle) * v, vy: Math.sin(angle) * v, life, maxLife: life, size, color });
+      p.x = x;
+      p.y = y;
+      p.vx = Math.cos(angle) * v;
+      p.vy = Math.sin(angle) * v;
+      p.life = life;
+      p.maxLife = life;
+      p.size = size;
+      p.color = color;
     }
   }
 
@@ -61,7 +85,11 @@ export class Particles {
       const p = this.particles[i]!;
       p.life -= dt;
       if (p.life <= 0) {
-        this.particles.splice(i, 1);
+        // Swap-remove: order does not matter for particles.
+        this.particles[i] = this.particles[this.particles.length - 1]!;
+        this.particles.pop();
+        this.pool.release(p);
+        if (this.oldest >= this.particles.length) this.oldest = 0;
         continue;
       }
       p.x += p.vx * dt;

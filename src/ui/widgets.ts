@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { music } from '../audio/music';
 import type { EraId } from '../config/eras';
 import type { Stars } from '../core/campaign';
 import { applyUiTheme, FONT_SANS, SCRIM, SIGNAL, themeForEra, TYPE, UI } from './theme';
@@ -9,6 +10,7 @@ import { applyUiTheme, FONT_SANS, SCRIM, SIGNAL, themeForEra, TYPE, UI } from '.
  */
 export function useEraTheme(scene: Phaser.Scene, era: EraId): void {
   applyUiTheme(themeForEra(era));
+  music.play(era);
   scene.cameras.main.setBackgroundColor(UI.bg);
 }
 

@@ -2,9 +2,10 @@ import Phaser from 'phaser';
 import { eraIndex, ERAS, getEra, type EraId, type EraTheme } from '../config/eras';
 import { GAME_WIDTH } from '../config/game';
 import { LEVELS } from '../config/levels';
-import { hasReachedEra, isLevelUnlocked, type SaveData } from '../core/campaign';
+import { hasReachedEra, isLevelUnlocked, isLevelWon, type SaveData } from '../core/campaign';
+import { endlessId } from '../core/endless';
 import type { LevelDefinition } from '../core/types';
-import { loadGame } from '../storage';
+import { loadEndlessRecords, loadGame, loadRun } from '../storage';
 import { Button } from '../ui/Button';
 import { addPanel } from '../ui/Panel';
 import { ART } from '../ui/draw';
@@ -69,14 +70,15 @@ export class LevelSelectScene extends Phaser.Scene {
     });
 
     new Button(this, {
-      x: GAME_WIDTH / 2,
-      y: 625,
+      x: GAME_WIDTH / 2 - 190,
+      y: 605,
       width: 340,
       height: BUTTON.L,
       label: 'Bastion ausbauen',
       fontSize: TYPE.h3,
       onPress: () => this.scene.start('Base'),
     });
+    this.createEndlessButton(save, levels.at(-1)!, GAME_WIDTH / 2 + 190, 605);
 
     attachViewport(this, (view) => {
       const y = view.top + 60;
@@ -86,6 +88,27 @@ export class LevelSelectScene extends Phaser.Scene {
       back.setPosition(view.left + 100, y);
       coins.setPosition(view.right - 40 - coins.labelWidth, y);
     });
+  }
+
+  /** Endless runs on the era's last map, open once that level is won. */
+  private createEndlessButton(save: SaveData, last: LevelDefinition, x: number, y: number): void {
+    const open = isLevelWon(save, last);
+    const run = loadRun();
+    const resume = open && run?.levelId === endlessId(last.era);
+    const best = loadEndlessRecords()[last.era] ?? 0;
+    new Button(this, {
+      x,
+      y,
+      width: 340,
+      height: BUTTON.L,
+      label: resume ? `Endlos fortsetzen · W${run.wave + 1}` : 'Endlos-Modus',
+      fontSize: TYPE.h3,
+      onPress: () => this.scene.start('Game', { endless: last.era, resume }),
+    }).setEnabled(open);
+    const note = open ? (best > 0 ? `Rekord: ${best} Wellen` : 'Wie lange hält deine Bastion?') : `Gewinne „${last.name}“`;
+    this.add
+      .text(x, y + BUTTON.L / 2 + 24, note, { fontFamily: FONT_SANS, fontSize: fontPx('small'), color: open ? UI.textMuted : css(SIGNAL.danger) })
+      .setOrigin(0.5);
   }
 
   private createCard(save: SaveData, level: LevelDefinition, x: number, y: number, theme: EraTheme): void {
@@ -104,18 +127,21 @@ export class LevelSelectScene extends Phaser.Scene {
     const stars = this.add
       .text(0, 92, starsText(progress?.stars ?? 0), { fontFamily: FONT_SANS, fontSize: fontPx('h2'), color: UI.textAccent })
       .setOrigin(0.5);
+    const run = loadRun();
+    const resume = unlocked && run?.levelId === level.id;
     let info = `${level.waves.length} Wellen · Belohnung ${level.reward}`;
+    if (resume) info = `Fortsetzen ab Welle ${run.wave + 1} von ${level.waves.length}`;
     if (!hasReachedEra(save, level.era)) info = `Erst ab ${getEra(level.era).name}`;
     else if (!unlocked) info = `Gewinne zuerst „${LEVELS[index - 1]!.name}“`;
     const detail = this.add
-      .text(0, 138, info, { fontFamily: FONT_SANS, fontSize: fontPx('small'), color: unlocked ? UI.text : css(SIGNAL.danger) })
+      .text(0, 138, info, { fontFamily: FONT_SANS, fontSize: fontPx('small'), color: resume ? UI.textAccent : unlocked ? UI.text : css(SIGNAL.danger) })
       .setOrigin(0.5);
     const hit = this.add.zone(0, 0, CARD_W, CARD_H).setInteractive({ useHandCursor: unlocked });
     hit.on('pointerdown', () => bg.setFillStyle(unlocked ? UI.panelRaised : UI.panel));
     hit.on('pointerout', () => bg.setFillStyle(UI.panel));
     hit.on('pointerup', () => {
       bg.setFillStyle(UI.panel);
-      if (unlocked) this.scene.start('Game', { levelIndex: index });
+      if (unlocked) this.scene.start('Game', { levelIndex: index, resume });
     });
     card.add([bg, preview, number, name, stars, detail, hit]);
   }

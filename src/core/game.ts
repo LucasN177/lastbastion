@@ -11,8 +11,11 @@ import type {
   TowerLevel,
   TowerType,
   TowerTypeId,
+  WaveDefinition,
 } from './types';
 import { WaveSpawner } from './waves';
+import { endlessWave } from './endless';
+import { Pool } from './pool';
 
 export const TICK = 1 / 60;
 
@@ -201,6 +204,28 @@ export function damageMultiplier(enemy: EnemyType, damageType: DamageType): numb
 }
 
 /**
+ * A level in progress, taken between waves when no enemy is on the map.
+ * Resuming restores exactly this state, so a run can continue after the app
+ * was closed.
+ */
+export interface RunSnapshot {
+  levelId: string;
+  /** Waves started (and finished) so far. */
+  wave: number;
+  coins: number;
+  baseHp: number;
+  towers: {
+    slotId: string;
+    type: TowerTypeId;
+    level: number;
+    invested: number;
+    targeting: TargetPriority;
+    rally?: Point;
+  }[];
+  abilityCooldowns: Partial<Record<AbilityId, number>>;
+}
+
+/**
  * The complete simulation of one level. Pure logic, no rendering: the scene
  * calls `update` with fixed ticks and renders the resulting state and events.
  */
@@ -220,9 +245,23 @@ export class Game {
   /** Seconds until each available ability can be used again. */
   readonly abilityCooldowns: Partial<Record<AbilityId, number>> = {};
 
-  private spawners: { wave: number; spawner: WaveSpawner; remaining: number }[] = [];
+  private spawners: { wave: number; spawner: WaveSpawner; remaining: number; types: Map<EnemyTypeId, EnemyType> }[] = [];
   private nextId = 1;
   private events: GameEvent[] = [];
+  /** Projectiles are short-lived and numerous: reuse them instead of leaving garbage. */
+  private readonly projectilePool = new Pool<Projectile>(() => ({
+    id: 0,
+    towerType: 'slingshot',
+    damageType: 'blunt',
+    targetId: 0,
+    damage: 0,
+    splash: 0,
+    speed: 0,
+    x: 0,
+    y: 0,
+    tx: 0,
+    ty: 0,
+  }));
 
   readonly maxBaseHp: number;
 
@@ -236,6 +275,66 @@ export class Game {
     this.maxBaseHp = level.baseHp + modifiers.bonusBaseHp;
     this.baseHp = this.maxBaseHp;
     for (const id of modifiers.abilities) this.abilityCooldowns[id] = 0;
+  }
+
+  /** True between waves: nothing on the map, nothing left to spawn, not over. */
+  get isCalm(): boolean {
+    return !this.isOver && this.enemies.length === 0 && this.spawners.every((s) => s.spawner.done);
+  }
+
+  /** The state to resume from, or undefined while a wave is under way. */
+  snapshot(): RunSnapshot | undefined {
+    if (!this.isCalm) return undefined;
+    return {
+      levelId: this.level.id,
+      wave: this.wave,
+      coins: this.coins,
+      baseHp: this.baseHp,
+      towers: this.towers.map((t) => ({
+        slotId: t.slotId,
+        type: t.type.id,
+        level: t.level,
+        invested: t.invested,
+        targeting: t.targeting,
+        ...(t.rally ? { rally: { x: t.rally.x, y: t.rally.y } } : {}),
+      })),
+      abilityCooldowns: { ...this.abilityCooldowns },
+    };
+  }
+
+  /** Rebuilds a level from a snapshot. Unknown slots or towers are skipped. */
+  static restore(level: LevelDefinition, catalog: Catalog, modifiers: Modifiers, snapshot: RunSnapshot): Game {
+    const game = new Game(level, catalog, modifiers);
+    game.coins = snapshot.coins;
+    game.baseHp = Math.min(snapshot.baseHp, game.maxBaseHp);
+    game.wave = Math.min(snapshot.wave, game.totalWaves);
+    game.status = game.wave > 0 ? 'running' : 'ready';
+    for (const saved of snapshot.towers) {
+      const slot = level.slots.find((s) => s.id === saved.slotId);
+      const type = catalog.towers[saved.type];
+      if (!slot || !type || game.towerAt(slot.id)) continue;
+      const tower: Tower = {
+        id: game.nextId++,
+        slotId: slot.id,
+        type,
+        level: Math.min(saved.level, type.levels.length - 1),
+        invested: saved.invested,
+        targeting: saved.targeting,
+        x: slot.x,
+        y: slot.y,
+        cooldownLeft: 0,
+      };
+      game.towers.push(tower);
+      if (isBarracks(type)) {
+        tower.rally = saved.rally ? game.path.nearestPoint(saved.rally) : game.path.nearestPoint(slot);
+        game.syncSoldiers(tower);
+        // Soldiers stand at their posts right away.
+        for (const soldier of game.soldiersOf(tower)) Object.assign(soldier, game.home(tower, soldier));
+      }
+    }
+    for (const id of modifiers.abilities) game.abilityCooldowns[id] = snapshot.abilityCooldowns[id] ?? 0;
+    game.events = [];
+    return game;
   }
 
   /** Damage per shot (or per soldier blow) including base and research bonuses. */
@@ -277,8 +376,15 @@ export class Game {
     return { ok: true };
   }
 
+  /** Infinity for an endless run. */
   get totalWaves(): number {
-    return this.level.waves.length;
+    return this.level.endless ? Infinity : this.level.waves.length;
+  }
+
+  /** The definition of wave `wave` (1-based), generated for endless runs. */
+  waveAt(wave: number): WaveDefinition | undefined {
+    if (this.level.endless) return wave >= 1 ? endlessWave(this.level.waves, wave, (id) => Boolean(this.catalog.enemies[id].boss)) : undefined;
+    return this.level.waves[wave - 1];
   }
 
   get isOver(): boolean {
@@ -386,10 +492,17 @@ export class Game {
 
   startNextWave(): boolean {
     if (!this.canStartWave) return false;
-    const definition = this.level.waves[this.wave]!;
+    const definition = this.waveAt(this.wave + 1)!;
     this.wave++;
     const spawner = new WaveSpawner(definition);
-    this.spawners.push({ wave: this.wave, spawner, remaining: spawner.total });
+    // Stronger enemies get their own copy of the type, so `type.hp` stays their full health.
+    const types = new Map<EnemyTypeId, EnemyType>();
+    const scale = definition.hpScale ?? 1;
+    for (const group of definition.groups) {
+      const base = this.catalog.enemies[group.enemy];
+      types.set(group.enemy, scale === 1 ? base : { ...base, hp: Math.round(base.hp * scale) });
+    }
+    this.spawners.push({ wave: this.wave, spawner, remaining: spawner.total, types });
     this.status = 'running';
     this.events.push({ type: 'waveStarted', wave: this.wave });
     return true;
@@ -417,7 +530,7 @@ export class Game {
   private spawnEnemies(dt: number): void {
     for (const entry of this.spawners) {
       for (const typeId of entry.spawner.update(dt)) {
-        const type = this.catalog.enemies[typeId];
+        const type = entry.types.get(typeId) ?? this.catalog.enemies[typeId];
         const start = this.path.positionAt(0);
         const enemy: Enemy = { id: this.nextId++, type, hp: type.hp, distance: 0, ...start, wave: entry.wave, stunLeft: 0 };
         this.enemies.push(enemy);
@@ -427,20 +540,20 @@ export class Game {
   }
 
   private moveEnemies(dt: number): void {
-    for (const enemy of [...this.enemies]) {
+    this.forEachEnemy((enemy) => {
       if (enemy.stunLeft > 0) {
         enemy.stunLeft = Math.max(0, enemy.stunLeft - dt);
-        continue;
+        return;
       }
-      if (enemy.blockedBy !== undefined) continue;
+      if (enemy.blockedBy !== undefined) return;
       enemy.distance += enemy.type.speed * dt;
-      Object.assign(enemy, this.path.positionAt(enemy.distance));
+      this.path.placeAt(enemy.distance, enemy);
       if (enemy.distance >= this.path.length) {
         this.baseHp = Math.max(0, this.baseHp - enemy.type.baseDamage);
         this.events.push({ type: 'baseHit', enemy, damage: enemy.type.baseDamage });
         this.removeEnemy(enemy);
       }
-    }
+    });
   }
 
   private fireTowers(dt: number): void {
@@ -452,64 +565,99 @@ export class Game {
       const target = this.findTarget(tower, this.towerRange(tower));
       if (!target) continue;
       tower.cooldownLeft = stats.cooldown;
-      const projectile: Projectile = {
-        id: this.nextId++,
-        towerType: tower.type.id,
-        damageType: tower.type.damageType,
-        targetId: target.id,
-        damage: this.towerDamage(tower),
-        splash: stats.splash ?? 0,
-        speed: tower.type.projectileSpeed,
-        x: tower.x,
-        y: tower.y,
-        tx: target.x,
-        ty: target.y,
-      };
+      const projectile = this.projectilePool.acquire();
+      projectile.id = this.nextId++;
+      projectile.towerType = tower.type.id;
+      projectile.damageType = tower.type.damageType;
+      projectile.targetId = target.id;
+      projectile.damage = this.towerDamage(tower);
+      projectile.splash = stats.splash ?? 0;
+      projectile.speed = tower.type.projectileSpeed;
+      projectile.x = tower.x;
+      projectile.y = tower.y;
+      projectile.tx = target.x;
+      projectile.ty = target.y;
       this.projectiles.push(projectile);
       this.events.push({ type: 'towerFired', tower, projectile });
     }
   }
 
   private findTarget(tower: Tower, range: number): Enemy | undefined {
-    const inRange = this.enemies.filter((e) => distance(tower, e) <= range);
-    if (inRange.length === 0) return undefined;
-    const score = (e: Enemy): number => {
+    // One pass, no temporary arrays: this runs for every idle tower on every tick.
+    let best: Enemy | undefined;
+    let bestScore = -Infinity;
+    for (const e of this.enemies) {
+      const d = distance(tower, e);
+      if (d > range) continue;
+      let score: number;
       switch (tower.targeting) {
         case 'first':
-          return e.distance;
+          score = e.distance;
+          break;
         case 'last':
-          return -e.distance;
+          score = -e.distance;
+          break;
         case 'strongest':
           // Ties go to the enemy furthest along.
-          return e.hp * 1e6 + e.distance;
+          score = e.hp * 1e6 + e.distance;
+          break;
         case 'nearest':
-          return -distance(tower, e);
+          score = -d;
+          break;
       }
-    };
-    return inRange.reduce((best, e) => (score(e) > score(best) ? e : best));
+      if (score > bestScore) {
+        best = e;
+        bestScore = score;
+      }
+    }
+    return best;
   }
 
   private moveProjectiles(dt: number): void {
-    for (const projectile of [...this.projectiles]) {
-      const target = this.enemies.find((e) => e.id === projectile.targetId);
-      if (target) {
-        projectile.tx = target.x;
-        projectile.ty = target.y;
-      } else if (projectile.splash === 0) {
-        // Single-target shots fizzle when their target is gone.
-        this.removeProjectile(projectile);
-        continue;
-      }
-      const step = projectile.speed * dt;
-      const remaining = Math.hypot(projectile.tx - projectile.x, projectile.ty - projectile.y);
-      const hitRadius = target ? target.type.radius : 0;
-      if (remaining <= step + hitRadius) {
-        this.removeProjectile(projectile);
-        this.impact(projectile, target);
-      } else {
-        projectile.x += ((projectile.tx - projectile.x) / remaining) * step;
-        projectile.y += ((projectile.ty - projectile.y) / remaining) * step;
-      }
+    for (let i = 0; i < this.projectiles.length; ) {
+      const projectile = this.projectiles[i]!;
+      if (this.moveProjectile(projectile, dt)) i++;
+    }
+  }
+
+  /** Moves one projectile; returns false if it is gone (hit or fizzled). */
+  private moveProjectile(projectile: Projectile, dt: number): boolean {
+    const target = this.findEnemy(projectile.targetId);
+    if (target) {
+      projectile.tx = target.x;
+      projectile.ty = target.y;
+    } else if (projectile.splash === 0) {
+      // Single-target shots fizzle when their target is gone.
+      this.removeProjectile(projectile);
+      return false;
+    }
+    const step = projectile.speed * dt;
+    const remaining = Math.hypot(projectile.tx - projectile.x, projectile.ty - projectile.y);
+    const hitRadius = target ? target.type.radius : 0;
+    if (remaining <= step + hitRadius) {
+      this.impact(projectile, target);
+      this.removeProjectile(projectile);
+      return false;
+    }
+    projectile.x += ((projectile.tx - projectile.x) / remaining) * step;
+    projectile.y += ((projectile.ty - projectile.y) / remaining) * step;
+    return true;
+  }
+
+  private findEnemy(id: number): Enemy | undefined {
+    for (const e of this.enemies) if (e.id === id) return e;
+    return undefined;
+  }
+
+  /**
+   * Calls `visit` for every enemy in order without copying the list, even if
+   * `visit` removes the enemy it was given.
+   */
+  private forEachEnemy(visit: (enemy: Enemy) => void): void {
+    for (let i = 0; i < this.enemies.length; ) {
+      const enemy = this.enemies[i]!;
+      visit(enemy);
+      if (this.enemies[i] === enemy) i++;
     }
   }
 
@@ -517,9 +665,9 @@ export class Game {
     const { tx: x, ty: y, splash, damageType, damage } = projectile;
     this.events.push({ type: 'impact', x, y, splash, damageType });
     if (splash > 0) {
-      for (const enemy of [...this.enemies]) {
+      this.forEachEnemy((enemy) => {
         if (Math.hypot(enemy.x - x, enemy.y - y) <= splash + enemy.type.radius) this.hit(enemy, damage, damageType);
-      }
+      });
     } else if (target) {
       this.hit(target, damage, damageType);
     }
@@ -530,13 +678,13 @@ export class Game {
     for (const id of Object.keys(this.abilityCooldowns) as AbilityId[]) {
       this.abilityCooldowns[id] = Math.max(0, this.abilityCooldowns[id]! - dt);
     }
-    for (const enemy of [...this.enemies]) {
-      if (!enemy.burn) continue;
+    this.forEachEnemy((enemy) => {
+      if (!enemy.burn) return;
       enemy.burn.left -= dt;
       const dps = enemy.burn.dps;
       if (enemy.burn.left <= 0) enemy.burn = undefined;
       this.hit(enemy, dps * dt, 'fire', false);
-    }
+    });
   }
 
   private hit(enemy: Enemy, baseDamage: number, damageType: DamageType, report = true): void {
@@ -552,7 +700,10 @@ export class Game {
   }
 
   private removeProjectile(projectile: Projectile): void {
-    this.projectiles.splice(this.projectiles.indexOf(projectile), 1);
+    const index = this.projectiles.indexOf(projectile);
+    if (index < 0) return;
+    this.projectiles.splice(index, 1);
+    this.projectilePool.release(projectile);
   }
 
   private removeEnemy(enemy: Enemy): void {
