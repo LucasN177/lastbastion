@@ -44,7 +44,30 @@ CANVAS = {
     "tower": ((176, 192), (88, 116)),      # model fits 64x64 game px, may rise 16 px above the slot; room for the shadow
     "building": ((320, 220), (160, 128)),  # card picture, about 140x90 game px
     "ability": ((112, 112), (56, 56)),     # round button icon, about 50 game px
+    "icon": ((96, 96), (48, 48)),          # HUD/menu symbol, 20-34 game px, centred; render with elevation=ICON_ELEVATION
+    "slot": ((176, 160), (84, 72)),        # building spot plinth, at most 64 game px wide, anchor = slot centre
+    "deco": ((128, 128), (64, 88)),        # map decoration (tuft, stone, bush), anchor = foot point
 }
+ICON_ELEVATION = 20     # icons look at the camera more than units do (coin face, heart, star)
+
+# Map colours per era, same values as EraTheme in src/config/eras.ts (sRGB hex).
+THEME = {
+    "stone": {"grass": 0x4A6B3A, "grass_dark": 0x3D5A30, "path": 0xB08D57, "path_edge": 0x8A6C3F},
+    "bronze": {"grass": 0x7D7A45, "grass_dark": 0x686536, "path": 0xC9A66B, "path_edge": 0x9C7C48},
+    "medieval": {"grass": 0x41693A, "grass_dark": 0x34582E, "path": 0x8F8A80, "path_edge": 0x66625A},
+    "gunpowder": {"grass": 0x56713F, "grass_dark": 0x475F34, "path": 0x9A8A6A, "path_edge": 0x6F6248},
+    "industrial": {"grass": 0x5D6650, "grass_dark": 0x4C5442, "path": 0x6F6862, "path_edge": 0x4A4541},
+}
+MAP_ERAS = list(THEME)
+
+# Map tiles (top-down, game px): ground repeats every GROUND_TILE in both axes; the lane band is LANE_BAND wide
+# (LANE_SURFACE walkable + LANE_EDGE darker edge on each side + the rest a soft border) and the straight tiles
+# repeat every LANE_TILE along the lane. See art/map/README in DESIGN.md 7.5.
+GROUND_TILE = 256
+LANE_BAND = 72
+LANE_SURFACE = 48
+LANE_EDGE = 6
+LANE_TILE = 64
 
 
 def unit_canvas(radius):
@@ -74,6 +97,12 @@ PAL = {
     # middle ages: stone, iron, heraldry
     "stone": 0x8F8A80, "stone_dark": 0x6A665E, "iron": 0x4A4C52, "steel": 0xA8AEB6, "slate": 0x4A5563,
     "rooftile": 0x9A4A2E, "red": 0xA8231C, "gold": 0xE0B040, "leather": 0x6E4A2A,
+    # gunpowder: dark wood, brass, powder smoke
+    "oak": 0x5A3E26, "brass": 0xC9A23A, "powder": 0x2E2B28, "smoke": 0xBFB8AE, "canvas": 0xD8CCAA,
+    # industrial: steel, brick, steam
+    "brick": 0x8E4A34, "concrete": 0x9A968E, "soot": 0x3A3836, "rust": 0x8A4E2C, "coal": 0x2A2826,
+    # signal colours (DESIGN.md 3.2), identical in every era
+    "coin": 0xF0C674, "coin_edge": 0xB8862B, "hp": 0xE57373, "success": 0x81C784,
 }
 
 _MATS = {}
@@ -236,8 +265,11 @@ def setup():
     return sc
 
 
-def _frame_camera(canvas, anchor):
+def _frame_camera(canvas, anchor, elevation=ELEVATION):
     sc = bpy.context.scene
+    el = math.radians(elevation)
+    sc.camera.location = (0, -40 * math.cos(el), 40 * math.sin(el))
+    sc.camera.rotation_euler = (math.pi / 2 - el, 0, 0)
     w, h = canvas
     sc.render.resolution_x, sc.render.resolution_y = w, h
     cam = sc.camera.data
@@ -331,16 +363,18 @@ def save_png(arr, path):
     bpy.data.images.remove(img)
 
 
-def render(era, category, asset_id, states, pose, canvas=None, anchor=None, radius=None, shadow=True, outline=OUTLINE_PX):
+def render(era, category, asset_id, states, pose, canvas=None, anchor=None, radius=None, shadow=True, outline=OUTLINE_PX,
+           elevation=ELEVATION, kind=None):
     """Render all frames of one asset in one era.
 
     states: {"walk": 6, "idle": 1}; pose(state, i, n) moves/rotates parts for frame i of n.
-    canvas/anchor: sprite px, default per category (CANVAS) or unit_canvas(radius) for enemy/soldier.
+    canvas/anchor: sprite px, default per CANVAS[kind or category] or unit_canvas(radius) for enemy/soldier.
+    elevation: camera angle, 45 for everything standing on the map, ICON_ELEVATION for UI symbols.
     Returns the frames as {state: [rgba arrays]} for contact_sheet().
     """
     if canvas is None:
-        canvas, anchor = unit_canvas(radius) if radius else CANVAS[category]
-    _frame_camera(canvas, anchor)
+        canvas, anchor = unit_canvas(radius) if radius else CANVAS[kind or category]
+    _frame_camera(canvas, anchor, elevation)
     out_dir = SPRITES / era / category
     out_dir.mkdir(parents=True, exist_ok=True)
     (out_dir / f"{asset_id}.pivot.json").write_text(json.dumps({"x": anchor[0] / canvas[0], "y": anchor[1] / canvas[1]}))
@@ -370,10 +404,67 @@ def _report(era, category, asset_id, frames, canvas, anchor):
                       "clipped": edge}))
 
 
+# ---------------------------------------------------------------- top-down map tiles
+
+def periodic(build, period_x=None, period_y=None):
+    """Call build(dx, dy) for the tile and its neighbours, so geometry and shadows that cross a tile edge
+    come back in on the opposite edge and the rendered tile repeats without seams. Periods in BU
+    (game px / 16); None = not repeating along that axis."""
+    for dx in ((-period_x, 0, period_x) if period_x else (0,)):
+        for dy in ((-period_y, 0, period_y) if period_y else (0,)):
+            build(dx, dy)
+
+
+def render_tile(era, asset_id, size, shadow=False, samples=None):
+    """Top-down render of one map tile centred on the world origin, exactly `size` (w, h) game px.
+
+    Screen right = +X, screen up = +Y, same sun as the units (shadows fall right and down). No outline.
+    The frame is stored as map/<asset_id>_idle_0 with "tile": true in the pivot file, so the packer keeps
+    it untrimmed. shadow=True composites shadows cast onto the invisible catcher (for tiles with transparent
+    parts, like the lane border); an opaque ground does not need it. Returns the RGBA frame.
+    """
+    sc = bpy.context.scene
+    if samples:
+        sc.cycles.samples = samples
+    canvas = (int(size[0] * 2), int(size[1] * 2))
+    anchor = (canvas[0] // 2, canvas[1] // 2)
+    _frame_camera(canvas, anchor, 90)
+    out_dir = SPRITES / era / "map"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    (out_dir / f"{asset_id}.pivot.json").write_text(json.dumps({"x": 0.5, "y": 0.5, "tile": True}))
+    bpy.context.view_layer.update()
+    with tempfile.TemporaryDirectory() as td:
+        rgba = _frame(Path(td), shadow, 0)
+    save_png(rgba, out_dir / f"{asset_id}_idle_0.png")
+    solid = rgba[rgba[..., 3] > 0.99][:, :3]
+    mean = "#%02x%02x%02x" % tuple(int(c * 255) for c in solid.mean(axis=0)) if len(solid) else None
+    print(json.dumps({"tile": f"{era}/map/{asset_id}", "game_px": list(size),
+                      "opaque": float((rgba[..., 3] > 0.99).mean().round(3)), "mean_srgb": mean}))
+    return rgba
+
+
+def tile_sheet(tiles, path, repeat=(3, 2), era=None):
+    """Seam check: each tile repeated `repeat` times without gaps, at sprite size (2x) and at game size (1x),
+    on the era grass. tiles: [rgba frames]."""
+    bg = _srgb(GRASS.get(era, 0x4A6B3A))
+    rows = []
+    for t in tiles:
+        for img in (t, _half(t)):
+            big = np.tile(img, (repeat[1], repeat[0], 1))
+            rows.append(_over(big, np.broadcast_to(bg, big.shape).copy()))
+    width = max(r.shape[1] for r in rows) + 16
+    pad = lambda r: np.concatenate([r, np.tile(_srgb(0x14110F), (r.shape[0], width - r.shape[1], 1))], axis=1)
+    gap = np.tile(_srgb(0x14110F), (16, width, 1))
+    sheet = np.concatenate([x for r in rows for x in (pad(r), gap)])
+    Path(path).parent.mkdir(parents=True, exist_ok=True)
+    save_png(sheet, path)
+    print(json.dumps({"tile_sheet": str(path)}))
+
+
 # ---------------------------------------------------------------- contact sheet
 
-GRASS = {"stone": 0x4A6B3A, "bronze": 0x7D7A45, "medieval": 0x41693A}
-PATH = {"stone": 0xB08D57, "bronze": 0xC9A66B, "medieval": 0x8F8A80}
+GRASS = {era: t["grass"] for era, t in THEME.items()}
+PATH = {era: t["path"] for era, t in THEME.items()}
 
 
 def _srgb(h):
