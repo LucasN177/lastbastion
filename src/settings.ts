@@ -1,9 +1,16 @@
 export interface Settings {
+  /** Sound effects. */
   sound: boolean;
+  /** Background music. */
+  music: boolean;
+  /** Vibration on hits, building and the end of a level (phones only). */
+  vibration: boolean;
+  /** Fewer particles and no damage numbers: calmer picture, longer battery life. */
+  reducedEffects: boolean;
 }
 
 const KEY = 'lastbastion.settings.v1';
-const DEFAULTS: Settings = { sound: true };
+const DEFAULTS: Settings = { sound: true, music: true, vibration: true, reducedEffects: false };
 
 export function loadSettings(): Settings {
   try {
@@ -20,4 +27,11 @@ export function saveSettings(settings: Settings): void {
   } catch {
     // Private mode or storage full: settings just don't persist.
   }
+}
+
+/** Changes some settings and keeps the rest. Returns the new settings. */
+export function updateSettings(change: Partial<Settings>): Settings {
+  const settings = { ...loadSettings(), ...change };
+  saveSettings(settings);
+  return settings;
 }

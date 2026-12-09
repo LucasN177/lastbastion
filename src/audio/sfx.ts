@@ -1,4 +1,4 @@
-import { loadSettings, saveSettings } from '../settings';
+import { loadSettings, updateSettings } from '../settings';
 
 export type SfxName =
   | 'click'
@@ -37,7 +37,12 @@ class Sfx {
 
   set enabled(value: boolean) {
     this._enabled = value;
-    saveSettings({ ...loadSettings(), sound: value });
+    updateSettings({ sound: value });
+  }
+
+  /** The shared audio context, once a tap has unlocked audio. */
+  get context(): AudioContext | undefined {
+    return this.ctx;
   }
 
   unlock(): void {

@@ -213,12 +213,25 @@ Jeder Meilenstein endet mit einer spielbaren, auf GitHub Pages deployten Version
   Coin-Fluss der Kampagne nicht erreichbar; Presets angepasst, Bronzezeit 1 etwas schwerer
 - Offen: Fähigkeiten für spätere Zeitalter (Artillerieschlag, Orbitallaser)
 
-### M7 – Politur und Veröffentlichung
-- Echte Grafik (Sprite-Atlanten je Zeitalter), Musik, Soundeinstellungen
-- Mobile-Feinschliff: Haptik (`navigator.vibrate`), Grafikstufen, Akkuverbrauch, Tests auf mehreren Geräten
-- Tutorial-Level, Einstellungen, Statistiken
+### M7 – Politur und Veröffentlichung (in Arbeit)
+Erledigt:
+- Laufendes Level wird zwischen den Wellen gespeichert (`Game.snapshot`/`Game.restore`, eigener
+  Speicherplatz `lastbastion.run`). Fortsetzen geht aus dem Menü oder über die Levelkarte. Sieg,
+  Niederlage und Neustart löschen den Stand. Der Kampagnen-Fortschritt wurde schon vorher gespeichert.
+- Einstellungen: Soundeffekte, Musik, Vibration, reduzierte Effekte (weniger Partikel, keine
+  Schadenszahlen, kein Wackeln), Fortschritt löschen mit Bestätigung
+- Musik je Zeitalter, live erzeugt mit Web Audio (Trommel, Bordun, Melodie in der Tonleiter der
+  Ära), pausiert im Hintergrund
+- Vibration (`navigator.vibrate`) bei Bau, Treffern auf die Basis, Fähigkeiten, Sieg und Niederlage
+- Statistik (Gegner, Bosse, Wellen, Level, Türme, Fähigkeiten, Spielzeit). Sie bleibt beim
+  Zurücksetzen erhalten.
+- Sprite-Pipeline mit Atlanten je Ära, Ladebalken beim Start
+
+Offen:
+- Echte Grafik (Bilder für die Atlanten), Tests auf mehreren Geräten
+- Tutorial-Level (bisher Hinweise im ersten Level)
 - Endlos-Modus als Langzeitziel
-- Performance: Objekt-Pools für Projektile/Gegner, Asset-Preloading mit Ladebalken
+- Performance: Objekt-Pools für Projektile/Gegner
 
 ## Arbeitsweise
 

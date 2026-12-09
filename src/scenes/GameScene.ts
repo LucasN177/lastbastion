@@ -1,5 +1,9 @@
 import Phaser from 'phaser';
+import { haptics } from '../audio/haptics';
+import { music } from '../audio/music';
 import { sfx } from '../audio/sfx';
+import { loadSettings } from '../settings';
+import { addStat, flushStats } from '../stats';
 import { ENEMIES } from '../config/enemies';
 import { GAME_HEIGHT, GAME_WIDTH } from '../config/game';
 import { BUILDINGS } from '../config/base';
@@ -75,6 +79,8 @@ export class GameScene extends Phaser.Scene {
   private resume = false;
   /** The last run state written to storage, to write only on change. */
   private savedRun = '';
+  /** Fewer effects: no damage numbers and no camera shake. */
+  private reducedEffects = false;
   /** The bastion's era: decides which towers can be built. */
   private era: EraId = 'stone';
   private view!: View;
@@ -138,6 +144,7 @@ export class GameScene extends Phaser.Scene {
     // Only one run is kept: starting a level replaces any other saved run.
     if (!run || run.levelId !== level.id) clearRun();
     this.savedRun = '';
+    this.reducedEffects = loadSettings().reducedEffects;
     this.view = computeView(this);
     this.layoutHud = [];
     this.accumulator = 0;
@@ -183,9 +190,11 @@ export class GameScene extends Phaser.Scene {
     const onVisibility = () => {
       if (!document.hidden) return;
       this.persistRun();
+      flushStats();
       if (this.sim.status === 'running') this.openPauseMenu();
     };
     document.addEventListener('visibilitychange', onVisibility);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => flushStats());
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => document.removeEventListener('visibilitychange', onVisibility));
   }
 
@@ -194,6 +203,7 @@ export class GameScene extends Phaser.Scene {
       const speed = SPEEDS[this.speedIndex]!;
       // Fixed simulation steps; clamp long frames (slow device) to avoid a spiral of death.
       this.accumulator += Math.min(delta / 1000, 0.25) * speed;
+      if (this.sim.status === 'running') addStat('playSeconds', Math.min(delta / 1000, 0.25));
       while (this.accumulator >= TICK) {
         for (const event of this.sim.update(TICK)) this.handleEvent(event);
         this.accumulator -= TICK;
@@ -772,7 +782,7 @@ export class GameScene extends Phaser.Scene {
     const blocker = addBlocker(this);
     const panel = addPanel(this, cx, cy, 540, 380, { alpha: 1, strokeWidth: 4 });
     const title = this.add.text(cx, cy - 130, 'Pausiert', { fontFamily: UI.fontTitle, fontSize: fontPx('h1'), color: UI.textAccent }).setOrigin(0.5);
-    const soundLabel = () => `Ton: ${sfx.enabled ? 'An' : 'Aus'}`;
+    const soundLabel = () => `Ton: ${sfx.enabled || music.enabled ? 'An' : 'Aus'}`;
     const sound: Button = new Button(this, {
       x: cx + 125,
       y: cy - 20,
@@ -780,7 +790,9 @@ export class GameScene extends Phaser.Scene {
       height: BUTTON.L,
       label: soundLabel(),
       onPress: () => {
-        sfx.enabled = !sfx.enabled;
+        const on = !(sfx.enabled || music.enabled);
+        sfx.enabled = on;
+        music.enabled = on;
         sound.setLabel(soundLabel());
       },
     });
@@ -871,11 +883,14 @@ export class GameScene extends Phaser.Scene {
   private handleEvent(event: GameEvent): void {
     switch (event.type) {
       case 'towerBuilt':
+        addStat('towersBuilt');
+        haptics.play('build');
         this.drawTowers();
         this.particles.burst(event.tower.x, event.tower.y + 10, ART.dust, 12, 140, 4);
         sfx.play('build');
         break;
       case 'towerUpgraded':
+        haptics.play('build');
         this.drawTowers();
         this.particles.burst(event.tower.x, event.tower.y, SIGNAL.coin, 16, 160, 3, 0.6);
         sfx.play('upgrade');
@@ -891,6 +906,8 @@ export class GameScene extends Phaser.Scene {
         sfx.play('baseHit');
         break;
       case 'abilityUsed':
+        addStat('abilitiesUsed');
+        haptics.play('ability');
         this.abilityEffect(event.ability, event.x, event.y);
         break;
       case 'towerSold':
@@ -914,17 +931,20 @@ export class GameScene extends Phaser.Scene {
         // Grey = resisted, orange = weak spot, white = normal.
         const color = css(multiplier < 1 ? SIGNAL.resisted : multiplier > 1 ? SIGNAL.weak : SIGNAL.neutral);
         const x = enemy.x + (Math.random() - 0.5) * 16;
-        this.floating.show(x, enemy.y - enemy.type.radius - 8, String(Math.round(damage)), color, multiplier > 1 ? TYPE.body : TYPE.small, 28, 600);
+        if (!this.reducedEffects) this.floating.show(x, enemy.y - enemy.type.radius - 8, String(Math.round(damage)), color, multiplier > 1 ? TYPE.body : TYPE.small, 28, 600);
         sfx.play('hit');
         break;
       }
       case 'enemyKilled':
+        addStat('enemiesDefeated');
+        if (event.enemy.type.boss) addStat('bossesDefeated');
         this.particles.burst(event.enemy.x, event.enemy.y, event.enemy.type.color, event.enemy.type.boss ? 40 : 10, 150, 3.5, 0.5);
         this.floating.show(event.enemy.x, event.enemy.y - 30, `+${event.reward}`, UI.textAccent, TYPE.h3, 44, 900);
         sfx.play('kill');
         break;
       case 'baseHit':
-        this.cameras.main.shake(120, 0.004);
+        if (!this.reducedEffects) this.cameras.main.shake(120, 0.004);
+        haptics.play('baseHit');
         this.tweens.add({ targets: this.baseView, scale: 1.08, duration: 80, yoyo: true });
         this.particles.burst(this.baseView.x, this.baseView.y - 20, SIGNAL.hp, 12, 160, 4);
         sfx.play('baseHit');
@@ -936,15 +956,22 @@ export class GameScene extends Phaser.Scene {
         break;
       }
       case 'waveCleared':
+        addStat('wavesCleared');
         this.banner(`Welle ${event.wave} überstanden · +${event.bonus}`);
         break;
       case 'won':
         clearRun();
+        addStat('levelsWon');
+        flushStats();
+        haptics.play('won');
         sfx.play('won');
         this.showResult(true);
         break;
       case 'lost':
         clearRun();
+        addStat('levelsLost');
+        flushStats();
+        haptics.play('lost');
         sfx.play('lost');
         this.showResult(false);
         break;
@@ -989,6 +1016,7 @@ export class GameScene extends Phaser.Scene {
     if (key === this.savedRun) return;
     this.savedRun = key;
     saveRun(run);
+    flushStats();
   }
 
   private showResult(won: boolean): void {

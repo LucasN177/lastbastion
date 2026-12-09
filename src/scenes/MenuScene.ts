@@ -83,6 +83,16 @@ export class MenuScene extends Phaser.Scene {
         .setOrigin(0.5, 0);
     });
 
-    attachViewport(this, () => undefined);
+    const settings = new Button(this, {
+      x: 0,
+      y: 0,
+      width: 230,
+      height: BUTTON.M,
+      label: 'Einstellungen',
+      fontSize: TYPE.body,
+      onPress: () => this.scene.start('Settings'),
+    });
+
+    attachViewport(this, (view) => settings.setPosition(view.right - 135, view.top + 60));
   }
 }

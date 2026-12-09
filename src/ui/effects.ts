@@ -1,3 +1,4 @@
+import { loadSettings } from '../settings';
 import Phaser from 'phaser';
 import { css, FONT_SANS, fontPx, SIGNAL, TYPE } from './theme';
 
@@ -28,12 +29,16 @@ export class Particles {
   private readonly particles: Particle[] = [];
   private readonly rings: Ring[] = [];
 
+  /** Share of particles drawn; lower with reduced effects. */
+  private readonly density = loadSettings().reducedEffects ? 0.35 : 1;
+
   constructor(scene: Phaser.Scene, depth: number) {
     this.g = scene.add.graphics().setDepth(depth);
   }
 
   burst(x: number, y: number, color: number, count: number, speed = 120, size = 3, life = 0.4): void {
-    for (let i = 0; i < count; i++) {
+    const shown = Math.max(1, Math.round(count * this.density));
+    for (let i = 0; i < shown; i++) {
       if (this.particles.length >= MAX_PARTICLES) this.particles.shift();
       const angle = Math.random() * Math.PI * 2;
       const v = speed * (0.4 + Math.random() * 0.6);
