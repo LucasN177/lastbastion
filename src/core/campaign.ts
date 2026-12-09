@@ -186,11 +186,17 @@ export function buildingValue(save: SaveData, building: BuildingDefinition): num
   return level === 0 ? 0 : building.levels[level - 1]!.value;
 }
 
+/** Troops can be recruited once the bastion has its first barracks building. */
+export function troopsUnlocked(save: SaveData): boolean {
+  return buildingLevel(save, 'barracks') > 0;
+}
+
 export function modifiersFor(save: SaveData, buildings: Record<BuildingId, BuildingDefinition>): Modifiers {
   return {
     damage: 1 + buildingValue(save, buildings.smithy),
     bonusBaseHp: buildingValue(save, buildings.palisade),
     bonusStartCoins: buildingValue(save, buildings.market),
+    troopHp: 1 + buildingValue(save, buildings.barracks),
   };
 }
 

@@ -19,6 +19,26 @@ export const SELL_REFUND = 0.7;
 
 export const TARGET_PRIORITIES: readonly TargetPriority[] = ['first', 'last', 'strongest', 'nearest'];
 
+/** Soldiers walk at this speed (px/s). */
+export const SOLDIER_SPEED = 110;
+/** Soldiers attack enemies within this distance of their rally point. */
+export const ENGAGE_RADIUS = 75;
+/** A rally point must be this close to the path to be accepted. */
+export const RALLY_SNAP = 60;
+/** Share of max hit points an idle soldier heals per second. */
+const SOLDIER_REGEN = 0.15;
+/** Formation offsets around the rally point. */
+const FORMATION: readonly Point[] = [
+  { x: 0, y: -14 },
+  { x: -15, y: 12 },
+  { x: 15, y: 12 },
+];
+
+/** Melee damage per second an enemy deals to a soldier blocking it. */
+export function enemyMeleeDps(type: EnemyType): number {
+  return type.baseDamage * 6 + 3;
+}
+
 export interface Catalog {
   enemies: Record<EnemyTypeId, EnemyType>;
   towers: Record<TowerTypeId, TowerType>;
@@ -33,6 +53,23 @@ export interface Enemy {
   distance: number;
   x: number;
   y: number;
+  /** Id of the soldier holding this enemy in melee; blocked enemies stand still. */
+  blockedBy?: number;
+}
+
+export interface Soldier {
+  id: number;
+  towerId: number;
+  /** Position in the formation. */
+  index: number;
+  hp: number;
+  maxHp: number;
+  x: number;
+  y: number;
+  targetId?: number;
+  cooldownLeft: number;
+  /** Seconds until a fallen soldier returns; 0 while alive. */
+  respawnLeft: number;
 }
 
 export interface Tower {
@@ -47,6 +84,8 @@ export interface Tower {
   x: number;
   y: number;
   cooldownLeft: number;
+  /** Barracks only: where its soldiers stand. */
+  rally?: Point;
 }
 
 export interface Projectile {
@@ -76,6 +115,9 @@ export type GameEvent =
   | { type: 'towerBuilt'; tower: Tower }
   | { type: 'towerUpgraded'; tower: Tower }
   | { type: 'towerSold'; tower: Tower; refund: number }
+  | { type: 'soldierSpawned'; soldier: Soldier }
+  | { type: 'soldierDied'; soldier: Soldier }
+  | { type: 'rallyMoved'; tower: Tower }
   | { type: 'waveStarted'; wave: number }
   | { type: 'waveCleared'; wave: number; bonus: number }
   | { type: 'won' }
@@ -83,6 +125,7 @@ export type GameEvent =
 
 type Failure<R extends string> = { ok: false; reason: R };
 export type BuildResult = { ok: true; tower: Tower } | Failure<'occupied' | 'unknownSlot' | 'notEnoughCoins' | 'gameOver'>;
+export type RallyResult = { ok: true; point: Point } | Failure<'noTower' | 'notBarracks' | 'offPath' | 'outOfRange'>;
 export type UpgradeResult = { ok: true; tower: Tower } | Failure<'noTower' | 'maxLevel' | 'notEnoughCoins' | 'gameOver'>;
 
 /** Coins awarded for clearing wave number `wave` (1-based). */
@@ -107,7 +150,11 @@ export function sellValue(tower: Tower): number {
   return Math.floor(tower.invested * SELL_REFUND);
 }
 
-export const NO_MODIFIERS: Modifiers = { damage: 1, bonusBaseHp: 0, bonusStartCoins: 0 };
+export const NO_MODIFIERS: Modifiers = { damage: 1, bonusBaseHp: 0, bonusStartCoins: 0, troopHp: 1 };
+
+export function isBarracks(type: TowerType): boolean {
+  return type.levels[0]!.troops !== undefined;
+}
 
 export function damageMultiplier(enemy: EnemyType, damageType: DamageType): number {
   return enemy.resist?.[damageType] ?? 1;
@@ -128,6 +175,7 @@ export class Game {
   readonly enemies: Enemy[] = [];
   readonly towers: Tower[] = [];
   readonly projectiles: Projectile[] = [];
+  readonly soldiers: Soldier[] = [];
 
   private spawners: { wave: number; spawner: WaveSpawner; remaining: number }[] = [];
   private nextId = 1;
@@ -190,6 +238,10 @@ export class Game {
       cooldownLeft: 0,
     };
     this.towers.push(tower);
+    if (isBarracks(type)) {
+      tower.rally = this.path.nearestPoint(slot);
+      this.syncSoldiers(tower);
+    }
     this.events.push({ type: 'towerBuilt', tower });
     return { ok: true, tower };
   }
@@ -205,6 +257,7 @@ export class Game {
     this.coins -= cost;
     tower.invested += cost;
     tower.level++;
+    if (isBarracks(tower.type)) this.syncSoldiers(tower);
     this.events.push({ type: 'towerUpgraded', tower });
     return { ok: true, tower };
   }
@@ -217,6 +270,7 @@ export class Game {
     const refund = sellValue(tower);
     this.coins += refund;
     this.towers.splice(this.towers.indexOf(tower), 1);
+    for (const soldier of this.soldiersOf(tower)) this.removeSoldier(soldier);
     this.events.push({ type: 'towerSold', tower, refund });
     return refund;
   }
@@ -224,6 +278,32 @@ export class Game {
   setTargeting(slotId: string, priority: TargetPriority): void {
     const tower = this.towerAt(slotId);
     if (tower) tower.targeting = priority;
+  }
+
+  /**
+   * Moves a barracks' rally point. The point snaps onto the path and must stay
+   * within the barracks' range.
+   */
+  setRally(slotId: string, point: Point): RallyResult {
+    const tower = this.towerAt(slotId);
+    if (!tower) return { ok: false, reason: 'noTower' };
+    if (!isBarracks(tower.type)) return { ok: false, reason: 'notBarracks' };
+    if (this.path.distanceTo(point) > RALLY_SNAP) return { ok: false, reason: 'offPath' };
+    const snapped = this.path.nearestPoint(point);
+    if (distance(tower, snapped) > towerStats(tower).range) return { ok: false, reason: 'outOfRange' };
+    tower.rally = snapped;
+    for (const soldier of this.soldiersOf(tower)) this.disengage(soldier);
+    this.events.push({ type: 'rallyMoved', tower });
+    return { ok: true, point: snapped };
+  }
+
+  soldiersOf(tower: Tower): Soldier[] {
+    return this.soldiers.filter((s) => s.towerId === tower.id);
+  }
+
+  /** Soldier hit points including base bonuses. */
+  soldierHp(tower: Tower): number {
+    return Math.round(towerStats(tower).troops!.hp * this.modifiers.troopHp);
   }
 
   startNextWave(): boolean {
@@ -241,10 +321,14 @@ export class Game {
   update(dt: number = TICK): GameEvent[] {
     if (this.status === 'running') {
       this.spawnEnemies(dt);
+      this.updateSoldiers(dt);
       this.moveEnemies(dt);
       this.fireTowers(dt);
       this.moveProjectiles(dt);
       this.checkOutcome();
+    } else if (this.status === 'ready') {
+      // Soldiers already march to their rally points before the first wave.
+      this.updateSoldiers(dt);
     }
     const events = this.events;
     this.events = [];
@@ -265,6 +349,7 @@ export class Game {
 
   private moveEnemies(dt: number): void {
     for (const enemy of [...this.enemies]) {
+      if (enemy.blockedBy !== undefined) continue;
       enemy.distance += enemy.type.speed * dt;
       Object.assign(enemy, this.path.positionAt(enemy.distance));
       if (enemy.distance >= this.path.length) {
@@ -277,6 +362,7 @@ export class Game {
 
   private fireTowers(dt: number): void {
     for (const tower of this.towers) {
+      if (isBarracks(tower.type)) continue;
       tower.cooldownLeft = Math.max(0, tower.cooldownLeft - dt);
       if (tower.cooldownLeft > 0) continue;
       const stats = towerStats(tower);
@@ -376,6 +462,7 @@ export class Game {
     const index = this.enemies.indexOf(enemy);
     if (index < 0) return;
     this.enemies.splice(index, 1);
+    for (const soldier of this.soldiers) if (soldier.targetId === enemy.id) soldier.targetId = undefined;
     const entry = this.spawners.find((s) => s.wave === enemy.wave);
     if (!entry) return;
     entry.remaining--;
@@ -384,6 +471,113 @@ export class Game {
       this.coins += bonus;
       this.events.push({ type: 'waveCleared', wave: entry.wave, bonus });
     }
+  }
+
+  // --- Troops ---------------------------------------------------------------
+
+  /** Creates missing soldiers and applies the current level's hit points. */
+  private syncSoldiers(tower: Tower): void {
+    const troops = towerStats(tower).troops!;
+    const maxHp = this.soldierHp(tower);
+    const existing = this.soldiersOf(tower);
+    for (const soldier of existing) {
+      // Upgrades heal by the gained amount.
+      soldier.hp += maxHp - soldier.maxHp;
+      soldier.maxHp = maxHp;
+    }
+    for (let index = existing.length; index < troops.count; index++) {
+      const soldier: Soldier = { id: this.nextId++, towerId: tower.id, index, hp: maxHp, maxHp, x: tower.x, y: tower.y, cooldownLeft: 0, respawnLeft: 0 };
+      this.soldiers.push(soldier);
+      this.events.push({ type: 'soldierSpawned', soldier });
+    }
+  }
+
+  private home(tower: Tower, soldier: Soldier): Point {
+    const offset = FORMATION[soldier.index % FORMATION.length]!;
+    return { x: tower.rally!.x + offset.x, y: tower.rally!.y + offset.y };
+  }
+
+  private updateSoldiers(dt: number): void {
+    for (const soldier of this.soldiers) {
+      const tower = this.towers.find((t) => t.id === soldier.towerId)!;
+      if (soldier.respawnLeft > 0) {
+        soldier.respawnLeft = Math.max(0, soldier.respawnLeft - dt);
+        if (soldier.respawnLeft === 0) {
+          Object.assign(soldier, { hp: soldier.maxHp, x: tower.x, y: tower.y, cooldownLeft: 0 });
+          this.events.push({ type: 'soldierSpawned', soldier });
+        }
+        continue;
+      }
+
+      let target = this.enemies.find((e) => e.id === soldier.targetId);
+      if (target && distance(target, tower.rally!) > ENGAGE_RADIUS + 30) {
+        this.disengage(soldier);
+        target = undefined;
+      }
+      target ??= this.chooseTarget(tower);
+      soldier.targetId = target?.id;
+
+      if (!target) {
+        const home = this.home(tower, soldier);
+        if (moveToward(soldier, home, SOLDIER_SPEED * dt)) soldier.hp = Math.min(soldier.maxHp, soldier.hp + soldier.maxHp * SOLDIER_REGEN * dt);
+        continue;
+      }
+      const contact = target.type.radius + 10;
+      if (distance(soldier, target) > contact) {
+        moveToward(soldier, target, SOLDIER_SPEED * dt, contact);
+        continue;
+      }
+      target.blockedBy ??= soldier.id;
+      soldier.cooldownLeft -= dt;
+      if (soldier.cooldownLeft <= 0) {
+        soldier.cooldownLeft = towerStats(tower).cooldown;
+        this.hit(target, this.towerDamage(tower), tower.type.damageType);
+      }
+    }
+
+    // Blocked enemies fight back against the soldier holding them.
+    for (const enemy of this.enemies) {
+      if (enemy.blockedBy === undefined) continue;
+      const soldier = this.soldiers.find((s) => s.id === enemy.blockedBy);
+      if (!soldier || soldier.respawnLeft > 0 || soldier.targetId !== enemy.id) {
+        enemy.blockedBy = undefined;
+        continue;
+      }
+      soldier.hp -= enemyMeleeDps(enemy.type) * dt;
+      if (soldier.hp <= 0) {
+        const tower = this.towers.find((t) => t.id === soldier.towerId)!;
+        this.disengage(soldier);
+        soldier.hp = 0;
+        soldier.respawnLeft = towerStats(tower).troops!.respawn;
+        this.events.push({ type: 'soldierDied', soldier });
+      }
+    }
+  }
+
+  /** Prefers enemies nobody holds yet, then the one furthest along. */
+  private chooseTarget(tower: Tower): Enemy | undefined {
+    let best: Enemy | undefined;
+    for (const enemy of this.enemies) {
+      if (distance(enemy, tower.rally!) > ENGAGE_RADIUS) continue;
+      if (!best) {
+        best = enemy;
+        continue;
+      }
+      const free = enemy.blockedBy === undefined;
+      const bestFree = best.blockedBy === undefined;
+      if ((free && !bestFree) || (free === bestFree && enemy.distance > best.distance)) best = enemy;
+    }
+    return best;
+  }
+
+  private disengage(soldier: Soldier): void {
+    for (const enemy of this.enemies) if (enemy.blockedBy === soldier.id) enemy.blockedBy = undefined;
+    soldier.targetId = undefined;
+  }
+
+  private removeSoldier(soldier: Soldier): void {
+    this.disengage(soldier);
+    this.soldiers.splice(this.soldiers.indexOf(soldier), 1);
   }
 
   private checkOutcome(): void {
@@ -399,4 +593,15 @@ export class Game {
 
 function distance(a: Point, b: Point): number {
   return Math.hypot(a.x - b.x, a.y - b.y);
+}
+
+/** Moves `mover` towards `goal`, stopping `stopAt` short of it. Returns true once there. */
+function moveToward(mover: Point, goal: Point, step: number, stopAt = 0): boolean {
+  const gap = distance(mover, goal) - stopAt;
+  if (gap <= 0.5) return true;
+  const move = Math.min(step, gap);
+  const d = distance(mover, goal);
+  mover.x += ((goal.x - mover.x) / d) * move;
+  mover.y += ((goal.y - mover.y) / d) * move;
+  return move === gap;
 }

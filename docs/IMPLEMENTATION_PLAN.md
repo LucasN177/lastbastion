@@ -184,11 +184,19 @@ Jeder Meilenstein endet mit einer spielbaren, auf GitHub Pages deployten Version
   plausiblen Basis-Ausbau schaffbar, mit Türmen des vorherigen Zeitalters dagegen nicht
 - Offen: Schwarzpulver bis Zukunft folgen schrittweise mit eigenen Inhalten
 
-### M5 – Truppen
-- Kaserne erzeugt Einheiten, die sich auf dem Pfad aufstellen und Gegner blockieren
-- Sammelpunkt per Klick verschiebbar
-- Truppentypen je Zeitalter (Keulenkrieger → Ritter → Infanterie → Mechs)
-- Heldeneinheit (optional): steuerbar, mit Fähigkeit und Abklingzeit
+### M5 – Truppen ✅ (Steinzeit → Mittelalter)
+- Kasernen werden wie Türme auf Bauplätzen gebaut; ihre Soldaten stellen sich an einem
+  Sammelpunkt auf dem Weg auf, halten je einen Gegner im Nahkampf fest und kehren nach
+  ihrem Tod nach einer Wartezeit zurück; untätige Soldaten heilen sich
+- Sammelpunkt: im Kasernen-Panel „Sammelpunkt“ antippen, dann auf den Weg in Reichweite tippen
+- Truppen je Zeitalter: Kriegerlager (Keulenkrieger), Speerkämpfer, Ritterhalle (Ritter);
+  das Baumenü zeigt nur die neueste Kaserne des erreichten Zeitalters
+- Neues Bastion-Gebäude Kriegerhütte → Kaserne → Garnison: Stufe 1 schaltet Truppen frei,
+  weitere Stufen geben mehr Leben für Soldaten
+- Tests: Aufstellen, Blockieren, Tod und Rückkehr, Sammelpunkt-Regeln, Verkaufen, Upgrades;
+  Balancing-Tests stellen sicher, dass eine Kaserne im Mix hilft, aber den Basis-Ausbau
+  nicht ersetzt
+- Offen: Heldeneinheit (steuerbar, mit Fähigkeit und Abklingzeit); Truppen für spätere Zeitalter
 
 ### M6 – Fähigkeiten, Forschung, Balancing
 - Aktive Fähigkeiten (Steinhagel, Brandpfeile, Artillerieschlag, Orbitallaser)

@@ -47,6 +47,21 @@ export const BUILDINGS: Record<BuildingId, BuildingDefinition> = {
       { cost: 1050, value: 300, era: 'medieval' },
     ],
   },
+  /** The first level unlocks troops in every level; later levels toughen them. */
+  barracks: {
+    id: 'barracks',
+    names: { stone: 'Kriegerhütte', bronze: 'Kaserne', medieval: 'Garnison' },
+    describe: (value) => (value === 0 ? 'Truppen freigeschaltet' : `Truppen +${Math.round(value * 100)} % Leben`),
+    levels: [
+      { cost: 100, value: 0, era: 'stone' },
+      { cost: 200, value: 0.15, era: 'stone' },
+      { cost: 350, value: 0.3, era: 'stone' },
+      { cost: 500, value: 0.45, era: 'bronze' },
+      { cost: 650, value: 0.6, era: 'bronze' },
+      { cost: 850, value: 0.8, era: 'medieval' },
+      { cost: 1050, value: 1, era: 'medieval' },
+    ],
+  },
 };
 
-export const BUILDING_ORDER: readonly BuildingId[] = ['palisade', 'smithy', 'market'];
+export const BUILDING_ORDER: readonly BuildingId[] = ['palisade', 'smithy', 'market', 'barracks'];
