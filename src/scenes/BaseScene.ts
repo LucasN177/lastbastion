@@ -17,11 +17,12 @@ import {
 import type { BuildingId } from '../core/types';
 import { loadGame, saveGame } from '../storage';
 import { Button } from '../ui/Button';
+import { addPanel } from '../ui/Panel';
 import { drawBuilding, drawLevelPips } from '../ui/draw';
 import { Particles } from '../ui/effects';
 import { BUTTON, FONT_SANS, fontPx, SIGNAL, TYPE, UI } from '../ui/theme';
 import { attachViewport } from '../ui/viewport';
-import { addTitle, CoinLabel } from '../ui/widgets';
+import { addTitle, CoinLabel, useEraTheme } from '../ui/widgets';
 
 const CARD_W = 280;
 const CARD_H = 380;
@@ -39,6 +40,7 @@ export class BaseScene extends Phaser.Scene {
 
   create(): void {
     this.save = loadGame();
+    useEraTheme(this, this.save.era);
     this.refreshers = [];
     const title = addTitle(this, GAME_WIDTH / 2, 70, '');
     const back = new Button(this, { x: 0, y: 70, width: 150, height: BUTTON.M, label: '‹ Karte', onPress: () => this.scene.start('Levels') });
@@ -66,7 +68,7 @@ export class BaseScene extends Phaser.Scene {
   private createCard(id: BuildingId, x: number, y: number): void {
     const building = BUILDINGS[id];
     const card = this.add.container(x, y);
-    const bg = this.add.rectangle(0, 0, CARD_W, CARD_H, UI.panel, 0.96).setStrokeStyle(3, UI.accent);
+    const bg = addPanel(this, 0, 0, CARD_W, CARD_H);
     const icon = this.add.graphics();
     drawBuilding(icon, id, 0, -CARD_H / 2 + 80);
     const pips = this.add.graphics();
@@ -115,7 +117,7 @@ export class BaseScene extends Phaser.Scene {
   /** Bottom panel: advance the bastion into the next era. */
   private createEraPanel(): void {
     const y = 620;
-    this.add.rectangle(475, y, 850, 116, UI.panel, 0.96).setStrokeStyle(3, UI.accent);
+    addPanel(this, 475, y, 850, 116);
     new Button(this, { x: 1075, y, width: 310, height: 116, label: 'Forschung ›', fontSize: TYPE.h3, onPress: () => this.scene.start('Research') });
     const heading = this.add
       .text(75, y - 20, '', { fontFamily: UI.fontTitle, fontSize: fontPx('h3'), color: UI.textAccent })
@@ -137,6 +139,8 @@ export class BaseScene extends Phaser.Scene {
         sfx.play('won');
         for (let i = 0; i < 5; i++) this.particles.burst(240 + i * 200, 330, result.era.color, 24, 220, 4, 0.9);
         this.refresh();
+        // Rebuild in the new era's look once the celebration has played.
+        this.time.delayedCall(900, () => this.scene.restart());
       },
     });
 

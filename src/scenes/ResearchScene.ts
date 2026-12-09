@@ -10,11 +10,12 @@ import { abilityStats } from '../core/game';
 import type { ResearchDefinition } from '../core/types';
 import { loadGame, saveGame } from '../storage';
 import { Button } from '../ui/Button';
+import { addPanel } from '../ui/Panel';
 import { drawAbilityIcon } from '../ui/draw';
 import { Particles } from '../ui/effects';
 import { BUTTON, FONT_SANS, fontPx, SIGNAL, TYPE, UI } from '../ui/theme';
 import { attachViewport } from '../ui/viewport';
-import { addTitle, CoinLabel } from '../ui/widgets';
+import { addTitle, CoinLabel, useEraTheme } from '../ui/widgets';
 
 const CARD_W = 330;
 const CARD_H = 158;
@@ -46,6 +47,7 @@ export class ResearchScene extends Phaser.Scene {
     this.save = loadGame();
     this.refreshers = [];
     const era = getEra(PAGES[this.page]!);
+    useEraTheme(this, era.id);
     const title = addTitle(this, GAME_WIDTH / 2, 70, `Forschung · ${era.name}`);
     const back = new Button(this, { x: 0, y: 70, width: 170, height: BUTTON.M, label: '‹ Bastion', onPress: () => this.scene.start('Base') });
     this.coins = new CoinLabel(this, 0, 70);
@@ -96,7 +98,7 @@ export class ResearchScene extends Phaser.Scene {
 
   private createCard(node: ResearchDefinition): void {
     const { x, y } = cardPosition(node);
-    const bg = this.add.rectangle(x, y, CARD_W, CARD_H, UI.panel, 0.96).setStrokeStyle(3, UI.accent);
+    const bg = addPanel(this, x, y, CARD_W, CARD_H);
     const name = this.add.text(x, y - 52, node.name, { fontFamily: UI.fontTitle, fontSize: fontPx('h3'), color: UI.text }).setOrigin(0.5);
     const description = this.add
       .text(x, y - 14, node.description, { fontFamily: FONT_SANS, fontSize: fontPx('small'), color: UI.textMuted, align: 'center', wordWrap: { width: CARD_W - 30 } })
@@ -136,7 +138,7 @@ export class ResearchScene extends Phaser.Scene {
     const ability = Object.values(ABILITIES).find((a) => a.era === era);
     if (!ability) return;
     const y = 625;
-    this.add.rectangle(GAME_WIDTH / 2, y, 1090, 110, UI.panel, 0.96).setStrokeStyle(3, UI.accent);
+    addPanel(this, GAME_WIDTH / 2, y, 1090, 110);
     this.add.circle(160, y, 40, UI.panel).setStrokeStyle(3, UI.accent);
     drawAbilityIcon(this.add.graphics(), ability.id, 160, y);
     const heading = this.add.text(225, y - 20, '', { fontFamily: UI.fontTitle, fontSize: fontPx('h3'), color: UI.textAccent }).setOrigin(0, 0.5);

@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { sfx } from '../audio/sfx';
+import { Panel } from './Panel';
 import { FONT_SANS, MIN_TOUCH, TYPE, UI } from './theme';
 
 export interface ButtonOptions {
@@ -17,7 +18,7 @@ export interface ButtonOptions {
  * smaller than MIN_TOUCH, even if the visible button is.
  */
 export class Button extends Phaser.GameObjects.Container {
-  private readonly bg: Phaser.GameObjects.Rectangle;
+  private readonly bg: Panel;
   private readonly text: Phaser.GameObjects.Text;
   private enabled = true;
 
@@ -25,7 +26,7 @@ export class Button extends Phaser.GameObjects.Container {
     super(scene, options.x, options.y);
     const { width, height } = options;
 
-    this.bg = scene.add.rectangle(0, 0, width, height, UI.panel).setStrokeStyle(3, UI.accent);
+    this.bg = new Panel(scene, 0, 0, width, height, { alpha: 1 });
     this.text = scene.add
       .text(0, 0, options.label, { fontFamily: FONT_SANS, fontSize: `${options.fontSize ?? TYPE.body}px`, color: UI.text, align: 'center' })
       .setOrigin(0.5);

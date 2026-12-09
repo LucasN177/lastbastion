@@ -5,7 +5,7 @@ import { loadGame } from '../storage';
 import { Button } from '../ui/Button';
 import { BUTTON, css, FONT_SANS, fontPx, TYPE, UI } from '../ui/theme';
 import { attachViewport } from '../ui/viewport';
-import { enterImmersiveMode } from '../ui/widgets';
+import { enterImmersiveMode, useEraTheme } from '../ui/widgets';
 
 export class MenuScene extends Phaser.Scene {
   constructor() {
@@ -15,6 +15,7 @@ export class MenuScene extends Phaser.Scene {
   create(): void {
     const cx = GAME_WIDTH / 2;
     const save = loadGame();
+    useEraTheme(this, save.era);
 
     this.add
       .text(cx, GAME_HEIGHT * 0.24, 'LAST BASTION', { fontFamily: UI.fontTitle, fontSize: fontPx('display'), color: css(UI.accent) })

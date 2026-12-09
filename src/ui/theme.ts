@@ -1,3 +1,5 @@
+import { ERAS, type EraId } from '../config/eras';
+
 /**
  * Design tokens, see docs/DESIGN.md. Scenes take colours, type sizes and
  * button sizes from here and never use their own values.
@@ -28,7 +30,17 @@ export interface UiTheme {
   textAccent: string;
   /** Font for titles, banners and names. */
   fontTitle: string;
+  /** Frame decoration of panels and buttons. */
+  frame: FrameStyle;
+  /** Corner radius of panels and buttons. */
+  radius: number;
 }
+
+/**
+ * notched: carved ticks near the corners (stone) · double: a second, inner
+ * line (bronze) · riveted: iron corner brackets with rivets (middle ages).
+ */
+export type FrameStyle = 'notched' | 'double' | 'riveted';
 
 export const STONE_UI: UiTheme = {
   bg: 0x14110f,
@@ -41,7 +53,53 @@ export const STONE_UI: UiTheme = {
   textMuted: '#a89880',
   textAccent: '#f0c674',
   fontTitle: FONT_SERIF,
+  frame: 'notched',
+  radius: 0,
 };
+
+/** Sandstone and cast bronze. */
+export const BRONZE_UI: UiTheme = {
+  bg: 0x1a140c,
+  panel: 0x33261a,
+  panelRaised: 0x5a3f22,
+  border: 0x6b4c2c,
+  accent: 0xcd7f32,
+  accentDim: 0x6e4a26,
+  text: '#f1e2c8',
+  textMuted: '#b8a07f',
+  textAccent: '#f2b66d',
+  fontTitle: '"Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif',
+  frame: 'double',
+  radius: 6,
+};
+
+/** Oak, parchment and iron fittings. */
+export const MEDIEVAL_UI: UiTheme = {
+  bg: 0x16130f,
+  panel: 0x2e2a24,
+  panelRaised: 0x4a443b,
+  border: 0x5a554c,
+  accent: 0x9aa3ad,
+  accentDim: 0x5f646b,
+  text: '#ece4d4',
+  textMuted: '#aea694',
+  textAccent: '#e8c872',
+  fontTitle: 'Constantia, Cambria, "Iowan Old Style", Georgia, serif',
+  frame: 'riveted',
+  radius: 0,
+};
+
+const ERA_UI: Partial<Record<EraId, UiTheme>> = { stone: STONE_UI, bronze: BRONZE_UI, medieval: MEDIEVAL_UI };
+
+/** The UI theme of an era; eras without their own theme use the latest earlier one. */
+export function themeForEra(era: EraId): UiTheme {
+  const index = ERAS.findIndex((e) => e.id === era);
+  for (let i = index; i >= 0; i--) {
+    const theme = ERA_UI[ERAS[i]!.id];
+    if (theme) return theme;
+  }
+  return STONE_UI;
+}
 
 /**
  * The active UI theme. Scenes read it when they build their objects, so a

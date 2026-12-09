@@ -1,6 +1,16 @@
 import Phaser from 'phaser';
+import type { EraId } from '../config/eras';
 import type { Stars } from '../core/campaign';
-import { FONT_SANS, SCRIM, SIGNAL, TYPE, UI } from './theme';
+import { applyUiTheme, FONT_SANS, SCRIM, SIGNAL, themeForEra, TYPE, UI } from './theme';
+
+/**
+ * Switches the UI to the theme of an era. Call first in create(), before any
+ * UI is built: widgets read the theme when they are drawn.
+ */
+export function useEraTheme(scene: Phaser.Scene, era: EraId): void {
+  applyUiTheme(themeForEra(era));
+  scene.cameras.main.setBackgroundColor(UI.bg);
+}
 
 /** A coin icon with an amount next to it. Origin is the icon centre. */
 export class CoinLabel extends Phaser.GameObjects.Container {

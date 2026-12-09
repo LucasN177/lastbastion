@@ -27,6 +27,7 @@ import { Path } from '../core/path';
 import type { AbilityDefinition, AbilityId, BuildSlot, TowerTypeId } from '../core/types';
 import { loadGame, saveGame } from '../storage';
 import { Button } from '../ui/Button';
+import { addPanel } from '../ui/Panel';
 import {
   ART,
   drawAbilityIcon,
@@ -44,7 +45,7 @@ import {
 import { FloatingTexts, Particles } from '../ui/effects';
 import { BUTTON, css, FONT_SANS, fontPx, MIN_TOUCH, SCRIM, SIGNAL, TYPE, UI } from '../ui/theme';
 import { attachViewport, computeView, type View } from '../ui/viewport';
-import { addBlocker, CoinLabel, starsText } from '../ui/widgets';
+import { addBlocker, CoinLabel, starsText, useEraTheme } from '../ui/widgets';
 
 const HUD_HEIGHT = 72;
 /** Ability buttons in the HUD bar: x of the first one and spacing. */
@@ -112,6 +113,7 @@ export class GameScene extends Phaser.Scene {
   create(): void {
     // Scenes are reused on restart, so all state is reset here.
     const save = loadGame();
+    useEraTheme(this, LEVELS[this.levelIndex]!.era);
     this.era = save.era;
     this.troops = troopsUnlocked(save);
     this.rallyFor = undefined;
@@ -528,7 +530,7 @@ export class GameScene extends Phaser.Scene {
       const cx = -width / 2 + cardW / 2 + (i % columns) * (cardW + gap) + rowOffset;
       const cy = -height / 2 + cardH / 2 + row * (cardH + gap);
       const card = this.add.container(cx, cy);
-      const bg = this.add.rectangle(0, 0, cardW, cardH, UI.panel, 0.96).setStrokeStyle(3, UI.accent);
+      const bg = addPanel(this, 0, 0, cardW, cardH);
       const icon = this.add.graphics();
       drawTower(icon, id, 0, -44, 1.05);
       const name = this.add.text(0, 6, type.name, { fontFamily: FONT_SANS, fontSize: fontPx('body'), color: UI.text }).setOrigin(0.5);
@@ -583,7 +585,7 @@ export class GameScene extends Phaser.Scene {
     const stats = towerStats(tower);
     this.previewRange(slot, this.sim.towerRange(tower));
 
-    const bg = this.add.rectangle(0, 0, width, height, UI.panel, 0.96).setStrokeStyle(3, UI.accent);
+    const bg = addPanel(this, 0, 0, width, height);
     // Swallow taps on the panel background so they don't close it.
     const blocker = this.add.zone(0, 0, width, height).setInteractive();
     const maxLevel = tower.type.levels.length;
@@ -734,7 +736,7 @@ export class GameScene extends Phaser.Scene {
     const cx = GAME_WIDTH / 2;
     const cy = GAME_HEIGHT / 2;
     const blocker = addBlocker(this);
-    const panel = this.add.rectangle(cx, cy, 540, 380, UI.panel).setStrokeStyle(4, UI.accent);
+    const panel = addPanel(this, cx, cy, 540, 380, { alpha: 1, strokeWidth: 4 });
     const title = this.add.text(cx, cy - 130, 'Pausiert', { fontFamily: UI.fontTitle, fontSize: fontPx('h1'), color: UI.textAccent }).setOrigin(0.5);
     const soundLabel = () => `Ton: ${sfx.enabled ? 'An' : 'Aus'}`;
     const sound: Button = new Button(this, {
@@ -925,7 +927,7 @@ export class GameScene extends Phaser.Scene {
     const cx = GAME_WIDTH / 2;
     const cy = GAME_HEIGHT / 2;
     const blocker = addBlocker(this);
-    const panel = this.add.rectangle(cx, cy, 700, 420, UI.panel).setStrokeStyle(4, UI.accent);
+    const panel = addPanel(this, cx, cy, 700, 420, { alpha: 1, strokeWidth: 4 });
     const title = this.add
       .text(cx, cy - 150, won ? 'Sieg!' : 'Die Bastion ist gefallen', {
         fontFamily: UI.fontTitle,

@@ -6,10 +6,11 @@ import { hasReachedEra, isLevelUnlocked, type SaveData } from '../core/campaign'
 import type { LevelDefinition } from '../core/types';
 import { loadGame } from '../storage';
 import { Button } from '../ui/Button';
+import { addPanel } from '../ui/Panel';
 import { ART } from '../ui/draw';
 import { BUTTON, css, FONT_SANS, fontPx, SIGNAL, TYPE, UI } from '../ui/theme';
 import { attachViewport } from '../ui/viewport';
-import { addTitle, CoinLabel, starsText } from '../ui/widgets';
+import { addTitle, CoinLabel, starsText, useEraTheme } from '../ui/widgets';
 
 const CARD_W = 330;
 const CARD_H = 330;
@@ -36,6 +37,7 @@ export class LevelSelectScene extends Phaser.Scene {
   create(): void {
     const save = loadGame();
     const era = getEra(PAGES[this.page]!);
+    useEraTheme(this, era.id);
     const title = addTitle(this, GAME_WIDTH / 2, 70, era.name);
 
     const back = new Button(this, { x: 0, y: 70, width: 150, height: BUTTON.M, label: '‹ Menü', onPress: () => this.scene.start('Menu') });
@@ -92,7 +94,7 @@ export class LevelSelectScene extends Phaser.Scene {
     const progress = save.levels[level.id];
     const card = this.add.container(x, y).setAlpha(unlocked ? 1 : 0.55);
 
-    const bg = this.add.rectangle(0, 0, CARD_W, CARD_H, UI.panel, 0.96).setStrokeStyle(3, UI.accent);
+    const bg = addPanel(this, 0, 0, CARD_W, CARD_H);
     const preview = this.add.graphics();
     drawPathPreview(preview, level.path, CARD_W - 40, 130, -CARD_H / 2 + 20, theme);
     const number = this.add

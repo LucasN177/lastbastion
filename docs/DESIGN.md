@@ -104,8 +104,10 @@ dem Spielcode geladen wird.
 
 ### 3.3 UI-Themes je Zeitalter
 
-Werte für Steinzeit sind der heutige Stand. Für die übrigen Zeitalter sind es Vorschläge, die
-bei der Umsetzung auf Kontrast geprüft werden.
+Steinzeit, Bronzezeit und Mittelalter sind umgesetzt (`STONE_UI`, `BRONZE_UI`, `MEDIEVAL_UI`
+in `theme.ts`). Für die übrigen Zeitalter sind es Vorschläge. Bis sie umgesetzt sind, nutzen
+sie das Theme der letzten früheren Ära. `theme.test.ts` prüft jedes Theme auf die
+Kontrastregeln aus 3.1.
 
 | Zeitalter | Material und Motiv | `bg` | `panel` | `accent` | `textAccent` | Titelschrift |
 |---|---|---|---|---|---|---|
@@ -117,13 +119,25 @@ bei der Umsetzung auf Kontrast geprüft werden.
 | Moderne | Graphit, Oliv, klare Kanten; Schablonenschrift | `#101310` | `#1f2620` | `#8fbf6a` | `#cfe8b0` | Grotesk, fett |
 | Zukunft | Glas, Hologramm, Leuchtkanten | `#070d16` | `#0f1c2b` | `#2ad4ff` | `#9ff0ff` | geometrische Sans |
 
-Im Theme hinterlegt sind außerdem: Eckenform der Knöpfe (Steinzeit unregelmäßig, Mittelalter
-eckig mit Beschlägen, Zukunft abgeschrägt), Rahmenstärke und eine Ornament-Grafik für
-Panel-Ecken. Zusammen mit `EraTheme` (Gras, Weg) bildet das ein vollständiges Ära-Theme.
+Im Theme hinterlegt sind außerdem der Rahmenstil (`frame`) und der Eckenradius (`radius`).
+Alle Karten, Popups und Knöpfe sind ein `Panel` (`src/ui/Panel.ts`), das den Rahmen danach
+zeichnet:
+
+| Zeitalter | `frame` | Rahmen | `radius` |
+|---|---|---|---|
+| Steinzeit | `notched` | eingeritzte Kerben nahe den Ecken | 0 |
+| Bronzezeit | `double` | zweite, feine Linie innen | 6 |
+| Mittelalter | `riveted` | Eisenwinkel mit Niete an jeder Ecke | 0 |
+
+Kleine Elemente (unter 70 px) bekommen eine leichtere Form des Rahmens, die Kerben fallen dort
+weg. Spätere Ären ergänzen eigene Stile (Industrialisierung genietet, Zukunft abgeschrägt).
+Zusammen mit `EraTheme` (Gras, Weg) bildet das ein vollständiges Ära-Theme.
 
 **Welches Theme gilt wann:** Im Level gilt das Theme der **Ära des Levels**. In Menü, Karte,
 Bastion und Forschung gilt das Theme der **erreichten Ära**, auf den Seiten der Levelauswahl
-und Forschung jeweils das Theme der angezeigten Ära.
+und Forschung jeweils das Theme der angezeigten Ära. Jede Szene ruft dazu am Anfang von
+`create()` `useEraTheme(scene, era)` auf. Nach dem Aufstieg in eine neue Ära baut sich die
+Bastion nach dem Jubel im neuen Look neu auf.
 
 ## 4. Typografie
 
@@ -306,10 +320,10 @@ Stand: Meilenstein M6. Diese Punkte gleichen Code und Dokument an.
 
 | Thema | Heute | Ziel |
 |---|---|---|
-| UI-Theme | ein Theme (Steinzeit-Look) für alle Zeitalter; `applyUiTheme` ist vorbereitet | Theme je Ära (3.3) |
+| UI-Theme | Steinzeit, Bronzezeit, Mittelalter; spätere Ären erben das Mittelalter | Theme je Ära (3.3) |
 | Gebäudebilder | immer Steinzeit-Motiv | Bild je Ära |
 | Karten späterer Ären | Platzhalter-Theme `GREEN` | eigenes `EraTheme` |
-| Titelschrift | Georgia für alles | Titelschrift je Ära |
+| Titelschrift | Systemschriften je Ära (Georgia, Palatino, Constantia) | eigene WOFF2-Schrift je Ära |
 
 **Erledigt (Schritt 1):** Tokens, Schriftstufen und Knopfgrößen in `theme.ts`; alle Szenen nutzen
 sie, Szenen enthalten keine Hex-Werte und keine eigenen Schriftgrößen mehr. Zeichnungen der
@@ -317,6 +331,8 @@ Basis, Gebäude, Geschosse und Statussymbole liegen in `draw.ts`. Sichtbar geän
 nur die angeglichenen Schriftgrößen (z. B. Lesetext 16–17 → 18, Ergebnistitel 64/44 → 52) und
 die etwas breiteren Karten im Baumenü.
 
-Nächste Schritte: (2) Ära-Themes für Bronzezeit und
-Mittelalter mit `applyUiTheme` beim Szenenstart, Theme-Wahl nach 3.3; (3) Gebäudebilder je Ära;
-(4) Sprites nach 7.5.
+**Erledigt (Schritt 2):** UI-Themes für Bronzezeit und Mittelalter mit Rahmenstil und
+Titelschrift, Theme-Wahl nach 3.3. Die Titelschriften sind vorerst Systemschriften. Wo eine
+fehlt, fällt sie auf Georgia zurück.
+
+Nächste Schritte: (3) Gebäudebilder je Ära; (4) Sprites nach 7.5.
