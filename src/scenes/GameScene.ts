@@ -30,7 +30,8 @@ import { ABILITIES } from '../config/abilities';
 import { RESEARCH } from '../config/research';
 import { Path } from '../core/path';
 import type { AbilityDefinition, AbilityId, BuildSlot, TowerTypeId } from '../core/types';
-import { clearRun, loadGame, loadRun, markTutorialDone, saveGame, saveRun } from '../storage';
+import { clearRun, loadEndlessRecords, loadGame, loadRun, markTutorialDone, saveEndlessRecord, saveGame, saveRun } from '../storage';
+import { endlessLevel, endlessReward } from '../core/endless';
 import { TUTORIAL_ABILITY, TUTORIAL_LEVEL, TUTORIAL_STEPS } from '../config/tutorial';
 import { TutorialProgress, type TutorialSignal } from '../core/tutorial';
 import { Button } from '../ui/Button';
@@ -82,6 +83,10 @@ export class GameScene extends Phaser.Scene {
   private resume = false;
   /** Playing the tutorial instead of a campaign level. */
   private isTutorial = false;
+  /** The era of an endless run, if this is one. */
+  private endlessEra?: EraId;
+  /** The endless record when the run started. */
+  private endlessBest = 0;
   private tutorial?: TutorialProgress;
   private tutorialMarker?: Phaser.GameObjects.Graphics;
   /** The last run state written to storage, to write only on change. */
@@ -129,8 +134,11 @@ export class GameScene extends Phaser.Scene {
     super('Game');
   }
 
-  init(data: { levelIndex?: number; resume?: boolean; tutorial?: boolean }): void {
-    this.levelIndex = Phaser.Math.Clamp(data.levelIndex ?? 0, 0, LEVELS.length - 1);
+  init(data: { levelIndex?: number; resume?: boolean; tutorial?: boolean; endless?: EraId }): void {
+    // An endless run plays on the map of its era's last level.
+    const endlessBase = data.endless ? LEVELS.findLastIndex((l) => l.era === data.endless) : -1;
+    this.endlessEra = endlessBase >= 0 ? data.endless : undefined;
+    this.levelIndex = Phaser.Math.Clamp(endlessBase >= 0 ? endlessBase : (data.levelIndex ?? 0), 0, LEVELS.length - 1);
     this.resume = data.resume ?? false;
     this.isTutorial = data.tutorial ?? false;
   }
@@ -138,7 +146,8 @@ export class GameScene extends Phaser.Scene {
   create(): void {
     // Scenes are reused on restart, so all state is reset here.
     const save = loadGame();
-    const level = this.isTutorial ? TUTORIAL_LEVEL : LEVELS[this.levelIndex]!;
+    const level = this.isTutorial ? TUTORIAL_LEVEL : this.endlessEra ? endlessLevel(LEVELS[this.levelIndex]!) : LEVELS[this.levelIndex]!;
+    this.endlessBest = this.endlessEra ? (loadEndlessRecords()[this.endlessEra] ?? 0) : 0;
     useEraTheme(this, level.era);
     this.era = save.era;
     this.troops = troopsUnlocked(save);
@@ -521,7 +530,9 @@ export class GameScene extends Phaser.Scene {
   private refreshHud(): void {
     this.coinsLabel.setAmount(this.sim.coins);
     this.hpText.setText(`${this.sim.baseHp}/${this.sim.maxBaseHp}`);
-    this.waveText.setText(`Welle ${this.sim.wave}/${this.sim.totalWaves}`);
+    this.waveText.setText(
+      this.endlessEra ? `Welle ${this.sim.wave} · Rekord ${Math.max(this.endlessBest, this.sim.isCalm ? this.sim.wave : this.sim.wave - 1)}` : `Welle ${this.sim.wave}/${this.sim.totalWaves}`,
+    );
     this.waveButton.setLabel(this.sim.wave === 0 ? 'Erste Welle ▶' : 'Nächste Welle ▶');
     this.waveButton.setEnabled(this.sim.canStartWave);
   }
@@ -983,7 +994,7 @@ export class GameScene extends Phaser.Scene {
         break;
       case 'waveStarted': {
         this.tutorialSignal('waveStarted');
-        const boss = this.sim.level.waves[event.wave - 1]!.groups.map((g) => ENEMIES[g.enemy]).find((e) => e.boss);
+        const boss = this.sim.waveAt(event.wave)!.groups.map((g) => ENEMIES[g.enemy]).find((e) => e.boss);
         this.banner(boss ? `Welle ${event.wave} · Achtung, ${boss.name}!` : `Welle ${event.wave}`);
         sfx.play('wave');
         break;
@@ -1004,7 +1015,7 @@ export class GameScene extends Phaser.Scene {
         break;
       case 'lost':
         if (!this.isTutorial) clearRun();
-        addStat('levelsLost');
+        if (!this.endlessEra) addStat('levelsLost');
         flushStats();
         haptics.play('lost');
         sfx.play('lost');
@@ -1037,7 +1048,7 @@ export class GameScene extends Phaser.Scene {
 
   private restart(): void {
     if (!this.isTutorial) clearRun();
-    this.scene.restart({ levelIndex: this.levelIndex, tutorial: this.isTutorial });
+    this.scene.restart({ levelIndex: this.levelIndex, tutorial: this.isTutorial, endless: this.endlessEra });
   }
 
   // --- Tutorial ----------------------------------------------------------
@@ -1144,6 +1155,10 @@ export class GameScene extends Phaser.Scene {
       this.showTutorialResult(won);
       return;
     }
+    if (this.endlessEra) {
+      this.showEndlessResult(this.endlessEra);
+      return;
+    }
 
     const save = loadGame();
     const result = recordResult(save, this.sim.level, {
@@ -1183,6 +1198,47 @@ export class GameScene extends Phaser.Scene {
         : button(cx + 215, 'Karte', () => this.scene.start('Levels')),
     ];
     this.add.container(0, 0, [blocker, panel, title, stars, text, ...buttons]).setDepth(DEPTH.overlay);
+  }
+
+  /** The end of an endless run: waves survived, the record and coins for new ground. */
+  private showEndlessResult(era: EraId): void {
+    const cleared = Math.max(0, this.sim.wave - 1);
+    const reward = endlessReward(this.endlessBest, cleared);
+    const record = cleared > this.endlessBest;
+    if (record) saveEndlessRecord(era, cleared);
+    if (reward > 0) {
+      const save = loadGame();
+      save.coins += reward;
+      saveGame(save);
+    }
+    const lines = [record ? `Neuer Rekord! (bisher ${this.endlessBest})` : `Rekord: ${this.endlessBest} Wellen`];
+    if (reward > 0) lines.push(`+${reward} Coins für die Bastion`);
+    else lines.push('Coins gibt es für jede Welle über deinem Rekord.');
+
+    const cx = GAME_WIDTH / 2;
+    const cy = GAME_HEIGHT / 2;
+    const blocker = addBlocker(this);
+    const panel = addPanel(this, cx, cy, 700, 420, { alpha: 1, strokeWidth: 4 });
+    const title = this.add
+      .text(cx, cy - 150, 'Die Bastion ist gefallen', { fontFamily: UI.fontTitle, fontSize: fontPx('h1'), color: css(SIGNAL.danger) })
+      .setOrigin(0.5);
+    const waves = this.add
+      .text(cx, cy - 72, `${cleared} ${cleared === 1 ? 'Welle' : 'Wellen'} überstanden`, {
+        fontFamily: UI.fontTitle,
+        fontSize: fontPx('h2'),
+        color: record ? UI.textAccent : UI.text,
+      })
+      .setOrigin(0.5);
+    const text = this.add
+      .text(cx, cy + 14, lines.join('\n'), { fontFamily: FONT_SANS, fontSize: fontPx('body'), color: UI.text, align: 'center' })
+      .setOrigin(0.5);
+    const button = (x: number, label: string, onPress: () => void) => new Button(this, { x, y: cy + 136, width: 200, height: BUTTON.L, label, onPress });
+    const buttons = [
+      button(cx - 215, 'Nochmal', () => this.restart()),
+      button(cx, 'Bastion', () => this.scene.start('Base')),
+      button(cx + 215, 'Karte', () => this.scene.start('Levels', { era })),
+    ];
+    this.add.container(0, 0, [blocker, panel, title, waves, text, ...buttons]).setDepth(DEPTH.overlay);
   }
 
   private resultText(won: boolean, result: RecordedResult): string {

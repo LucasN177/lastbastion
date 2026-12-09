@@ -11,8 +11,10 @@ import type {
   TowerLevel,
   TowerType,
   TowerTypeId,
+  WaveDefinition,
 } from './types';
 import { WaveSpawner } from './waves';
+import { endlessWave } from './endless';
 
 export const TICK = 1 / 60;
 
@@ -242,7 +244,7 @@ export class Game {
   /** Seconds until each available ability can be used again. */
   readonly abilityCooldowns: Partial<Record<AbilityId, number>> = {};
 
-  private spawners: { wave: number; spawner: WaveSpawner; remaining: number }[] = [];
+  private spawners: { wave: number; spawner: WaveSpawner; remaining: number; types: Map<EnemyTypeId, EnemyType> }[] = [];
   private nextId = 1;
   private events: GameEvent[] = [];
 
@@ -359,8 +361,15 @@ export class Game {
     return { ok: true };
   }
 
+  /** Infinity for an endless run. */
   get totalWaves(): number {
-    return this.level.waves.length;
+    return this.level.endless ? Infinity : this.level.waves.length;
+  }
+
+  /** The definition of wave `wave` (1-based), generated for endless runs. */
+  waveAt(wave: number): WaveDefinition | undefined {
+    if (this.level.endless) return wave >= 1 ? endlessWave(this.level.waves, wave, (id) => Boolean(this.catalog.enemies[id].boss)) : undefined;
+    return this.level.waves[wave - 1];
   }
 
   get isOver(): boolean {
@@ -468,10 +477,17 @@ export class Game {
 
   startNextWave(): boolean {
     if (!this.canStartWave) return false;
-    const definition = this.level.waves[this.wave]!;
+    const definition = this.waveAt(this.wave + 1)!;
     this.wave++;
     const spawner = new WaveSpawner(definition);
-    this.spawners.push({ wave: this.wave, spawner, remaining: spawner.total });
+    // Stronger enemies get their own copy of the type, so `type.hp` stays their full health.
+    const types = new Map<EnemyTypeId, EnemyType>();
+    const scale = definition.hpScale ?? 1;
+    for (const group of definition.groups) {
+      const base = this.catalog.enemies[group.enemy];
+      types.set(group.enemy, scale === 1 ? base : { ...base, hp: Math.round(base.hp * scale) });
+    }
+    this.spawners.push({ wave: this.wave, spawner, remaining: spawner.total, types });
     this.status = 'running';
     this.events.push({ type: 'waveStarted', wave: this.wave });
     return true;
@@ -499,7 +515,7 @@ export class Game {
   private spawnEnemies(dt: number): void {
     for (const entry of this.spawners) {
       for (const typeId of entry.spawner.update(dt)) {
-        const type = this.catalog.enemies[typeId];
+        const type = entry.types.get(typeId) ?? this.catalog.enemies[typeId];
         const start = this.path.positionAt(0);
         const enemy: Enemy = { id: this.nextId++, type, hp: type.hp, distance: 0, ...start, wave: entry.wave, stunLeft: 0 };
         this.enemies.push(enemy);

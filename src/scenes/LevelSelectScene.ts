@@ -2,9 +2,10 @@ import Phaser from 'phaser';
 import { eraIndex, ERAS, getEra, type EraId, type EraTheme } from '../config/eras';
 import { GAME_WIDTH } from '../config/game';
 import { LEVELS } from '../config/levels';
-import { hasReachedEra, isLevelUnlocked, type SaveData } from '../core/campaign';
+import { hasReachedEra, isLevelUnlocked, isLevelWon, type SaveData } from '../core/campaign';
+import { endlessId } from '../core/endless';
 import type { LevelDefinition } from '../core/types';
-import { loadGame, loadRun } from '../storage';
+import { loadEndlessRecords, loadGame, loadRun } from '../storage';
 import { Button } from '../ui/Button';
 import { addPanel } from '../ui/Panel';
 import { ART } from '../ui/draw';
@@ -69,7 +70,7 @@ export class LevelSelectScene extends Phaser.Scene {
     });
 
     new Button(this, {
-      x: GAME_WIDTH / 2,
+      x: GAME_WIDTH / 2 - 190,
       y: 625,
       width: 340,
       height: BUTTON.L,
@@ -77,6 +78,7 @@ export class LevelSelectScene extends Phaser.Scene {
       fontSize: TYPE.h3,
       onPress: () => this.scene.start('Base'),
     });
+    this.createEndlessButton(save, levels.at(-1)!, GAME_WIDTH / 2 + 190, 625);
 
     attachViewport(this, (view) => {
       const y = view.top + 60;
@@ -86,6 +88,27 @@ export class LevelSelectScene extends Phaser.Scene {
       back.setPosition(view.left + 100, y);
       coins.setPosition(view.right - 40 - coins.labelWidth, y);
     });
+  }
+
+  /** Endless runs on the era's last map, open once that level is won. */
+  private createEndlessButton(save: SaveData, last: LevelDefinition, x: number, y: number): void {
+    const open = isLevelWon(save, last);
+    const run = loadRun();
+    const resume = open && run?.levelId === endlessId(last.era);
+    const best = loadEndlessRecords()[last.era] ?? 0;
+    new Button(this, {
+      x,
+      y,
+      width: 340,
+      height: BUTTON.L,
+      label: resume ? `Endlos fortsetzen · W${run.wave + 1}` : 'Endlos-Modus',
+      fontSize: TYPE.h3,
+      onPress: () => this.scene.start('Game', { endless: last.era, resume }),
+    }).setEnabled(open);
+    const note = open ? (best > 0 ? `Rekord: ${best} Wellen` : 'Wie lange hält deine Bastion?') : `Gewinne „${last.name}“`;
+    this.add
+      .text(x, y + 48, note, { fontFamily: FONT_SANS, fontSize: fontPx('small'), color: open ? UI.textMuted : css(SIGNAL.danger) })
+      .setOrigin(0.5);
   }
 
   private createCard(save: SaveData, level: LevelDefinition, x: number, y: number, theme: EraTheme): void {

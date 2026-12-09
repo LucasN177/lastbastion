@@ -1,3 +1,4 @@
+import type { EraId } from './config/eras';
 import { migrate, newSave, type SaveData } from './core/campaign';
 import type { RunSnapshot } from './core/game';
 
@@ -73,5 +74,30 @@ export function markTutorialDone(): void {
     localStorage.setItem(TUTORIAL_KEY, 'done');
   } catch {
     // Then the tutorial is offered again next time; harmless.
+  }
+}
+
+const ENDLESS_KEY = 'lastbastion.endless';
+
+/** Best number of waves survived in an endless run, per era. */
+export function loadEndlessRecords(): Partial<Record<EraId, number>> {
+  try {
+    const raw: unknown = JSON.parse(localStorage.getItem(ENDLESS_KEY) ?? '{}');
+    if (!raw || typeof raw !== 'object') return {};
+    const records: Partial<Record<EraId, number>> = {};
+    for (const [era, best] of Object.entries(raw)) {
+      if (typeof best === 'number' && Number.isFinite(best) && best >= 0) records[era as EraId] = Math.floor(best);
+    }
+    return records;
+  } catch {
+    return {};
+  }
+}
+
+export function saveEndlessRecord(era: EraId, waves: number): void {
+  try {
+    localStorage.setItem(ENDLESS_KEY, JSON.stringify({ ...loadEndlessRecords(), [era]: waves }));
+  } catch {
+    // Storage full or blocked: the record is simply not kept.
   }
 }

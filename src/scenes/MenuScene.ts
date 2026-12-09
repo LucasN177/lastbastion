@@ -3,6 +3,7 @@ import { ERAS } from '../config/eras';
 import { GAME_HEIGHT, GAME_WIDTH } from '../config/game';
 import { LEVELS } from '../config/levels';
 import { isTutorialDone, loadGame, loadRun } from '../storage';
+import { endlessId } from '../core/endless';
 import { Button } from '../ui/Button';
 import { BUTTON, css, FONT_SANS, fontPx, TYPE, UI } from '../ui/theme';
 import { attachViewport } from '../ui/viewport';
@@ -39,7 +40,8 @@ export class MenuScene extends Phaser.Scene {
 
     // A level left between waves can be continued right from the menu.
     const run = loadRun();
-    const runIndex = LEVELS.findIndex((l) => l.id === run?.levelId);
+    const endlessEra = ERAS.find((e) => run?.levelId === endlessId(e.id))?.id;
+    const runIndex = endlessEra ? LEVELS.findLastIndex((l) => l.era === endlessEra) : LEVELS.findIndex((l) => l.id === run?.levelId);
     const runLevel = LEVELS[runIndex];
     if (run && runLevel) {
       new Button(this, {
@@ -47,11 +49,11 @@ export class MenuScene extends Phaser.Scene {
         y: GAME_HEIGHT * 0.58,
         width: 560,
         height: BUTTON.L,
-        label: `Fortsetzen: ${runLevel.name} · Welle ${run.wave + 1}/${runLevel.waves.length}`,
+        label: endlessEra ? `Fortsetzen: Endlos · Welle ${run.wave + 1}` : `Fortsetzen: ${runLevel.name} · Welle ${run.wave + 1}/${runLevel.waves.length}`,
         fontSize: TYPE.h3,
         onPress: () => {
           enterImmersiveMode();
-          this.scene.start('Game', { levelIndex: runIndex, resume: true });
+          this.scene.start('Game', { levelIndex: runIndex, resume: true, endless: endlessEra });
         },
       });
     }

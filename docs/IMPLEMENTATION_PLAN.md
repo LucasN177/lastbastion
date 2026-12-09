@@ -230,10 +230,13 @@ Erledigt:
   durch Bauen, Welle starten, Verbessern, Fähigkeit und Tempo, ein pulsierender Ring zeigt das Ziel.
   Wer vorgreift, überspringt Schritte (`TutorialProgress`). Neue Spieler landen über „Spielen“
   direkt darin, in den Einstellungen lässt es sich wiederholen. Keine Belohnung, kein Spielstand.
+- Endlos-Modus je Ära auf der Karte ihres letzten Levels, frei sobald dieses gewonnen ist
+  (`src/core/endless.ts`). Er beginnt mit den Wellen des Levels und wiederholt dann dessen letzte
+  drei mit mehr Gegnern und mehr Leben; alle 10 Wellen kommt der Boss des Levels dazu. Rekord je Ära
+  (`lastbastion.endless`), Coins nur für Wellen über dem Rekord. Fortsetzen wie bei Leveln.
 
 Offen:
 - Echte Grafik (Bilder für die Atlanten), Tests auf mehreren Geräten
-- Endlos-Modus als Langzeitziel
 - Performance: Objekt-Pools für Projektile/Gegner
 
 ## Arbeitsweise
