@@ -15,6 +15,7 @@ import type {
 } from './types';
 import { WaveSpawner } from './waves';
 import { endlessWave } from './endless';
+import { Pool } from './pool';
 
 export const TICK = 1 / 60;
 
@@ -247,6 +248,20 @@ export class Game {
   private spawners: { wave: number; spawner: WaveSpawner; remaining: number; types: Map<EnemyTypeId, EnemyType> }[] = [];
   private nextId = 1;
   private events: GameEvent[] = [];
+  /** Projectiles are short-lived and numerous: reuse them instead of leaving garbage. */
+  private readonly projectilePool = new Pool<Projectile>(() => ({
+    id: 0,
+    towerType: 'slingshot',
+    damageType: 'blunt',
+    targetId: 0,
+    damage: 0,
+    splash: 0,
+    speed: 0,
+    x: 0,
+    y: 0,
+    tx: 0,
+    ty: 0,
+  }));
 
   readonly maxBaseHp: number;
 
@@ -525,20 +540,20 @@ export class Game {
   }
 
   private moveEnemies(dt: number): void {
-    for (const enemy of [...this.enemies]) {
+    this.forEachEnemy((enemy) => {
       if (enemy.stunLeft > 0) {
         enemy.stunLeft = Math.max(0, enemy.stunLeft - dt);
-        continue;
+        return;
       }
-      if (enemy.blockedBy !== undefined) continue;
+      if (enemy.blockedBy !== undefined) return;
       enemy.distance += enemy.type.speed * dt;
-      Object.assign(enemy, this.path.positionAt(enemy.distance));
+      this.path.placeAt(enemy.distance, enemy);
       if (enemy.distance >= this.path.length) {
         this.baseHp = Math.max(0, this.baseHp - enemy.type.baseDamage);
         this.events.push({ type: 'baseHit', enemy, damage: enemy.type.baseDamage });
         this.removeEnemy(enemy);
       }
-    }
+    });
   }
 
   private fireTowers(dt: number): void {
@@ -550,64 +565,99 @@ export class Game {
       const target = this.findTarget(tower, this.towerRange(tower));
       if (!target) continue;
       tower.cooldownLeft = stats.cooldown;
-      const projectile: Projectile = {
-        id: this.nextId++,
-        towerType: tower.type.id,
-        damageType: tower.type.damageType,
-        targetId: target.id,
-        damage: this.towerDamage(tower),
-        splash: stats.splash ?? 0,
-        speed: tower.type.projectileSpeed,
-        x: tower.x,
-        y: tower.y,
-        tx: target.x,
-        ty: target.y,
-      };
+      const projectile = this.projectilePool.acquire();
+      projectile.id = this.nextId++;
+      projectile.towerType = tower.type.id;
+      projectile.damageType = tower.type.damageType;
+      projectile.targetId = target.id;
+      projectile.damage = this.towerDamage(tower);
+      projectile.splash = stats.splash ?? 0;
+      projectile.speed = tower.type.projectileSpeed;
+      projectile.x = tower.x;
+      projectile.y = tower.y;
+      projectile.tx = target.x;
+      projectile.ty = target.y;
       this.projectiles.push(projectile);
       this.events.push({ type: 'towerFired', tower, projectile });
     }
   }
 
   private findTarget(tower: Tower, range: number): Enemy | undefined {
-    const inRange = this.enemies.filter((e) => distance(tower, e) <= range);
-    if (inRange.length === 0) return undefined;
-    const score = (e: Enemy): number => {
+    // One pass, no temporary arrays: this runs for every idle tower on every tick.
+    let best: Enemy | undefined;
+    let bestScore = -Infinity;
+    for (const e of this.enemies) {
+      const d = distance(tower, e);
+      if (d > range) continue;
+      let score: number;
       switch (tower.targeting) {
         case 'first':
-          return e.distance;
+          score = e.distance;
+          break;
         case 'last':
-          return -e.distance;
+          score = -e.distance;
+          break;
         case 'strongest':
           // Ties go to the enemy furthest along.
-          return e.hp * 1e6 + e.distance;
+          score = e.hp * 1e6 + e.distance;
+          break;
         case 'nearest':
-          return -distance(tower, e);
+          score = -d;
+          break;
       }
-    };
-    return inRange.reduce((best, e) => (score(e) > score(best) ? e : best));
+      if (score > bestScore) {
+        best = e;
+        bestScore = score;
+      }
+    }
+    return best;
   }
 
   private moveProjectiles(dt: number): void {
-    for (const projectile of [...this.projectiles]) {
-      const target = this.enemies.find((e) => e.id === projectile.targetId);
-      if (target) {
-        projectile.tx = target.x;
-        projectile.ty = target.y;
-      } else if (projectile.splash === 0) {
-        // Single-target shots fizzle when their target is gone.
-        this.removeProjectile(projectile);
-        continue;
-      }
-      const step = projectile.speed * dt;
-      const remaining = Math.hypot(projectile.tx - projectile.x, projectile.ty - projectile.y);
-      const hitRadius = target ? target.type.radius : 0;
-      if (remaining <= step + hitRadius) {
-        this.removeProjectile(projectile);
-        this.impact(projectile, target);
-      } else {
-        projectile.x += ((projectile.tx - projectile.x) / remaining) * step;
-        projectile.y += ((projectile.ty - projectile.y) / remaining) * step;
-      }
+    for (let i = 0; i < this.projectiles.length; ) {
+      const projectile = this.projectiles[i]!;
+      if (this.moveProjectile(projectile, dt)) i++;
+    }
+  }
+
+  /** Moves one projectile; returns false if it is gone (hit or fizzled). */
+  private moveProjectile(projectile: Projectile, dt: number): boolean {
+    const target = this.findEnemy(projectile.targetId);
+    if (target) {
+      projectile.tx = target.x;
+      projectile.ty = target.y;
+    } else if (projectile.splash === 0) {
+      // Single-target shots fizzle when their target is gone.
+      this.removeProjectile(projectile);
+      return false;
+    }
+    const step = projectile.speed * dt;
+    const remaining = Math.hypot(projectile.tx - projectile.x, projectile.ty - projectile.y);
+    const hitRadius = target ? target.type.radius : 0;
+    if (remaining <= step + hitRadius) {
+      this.impact(projectile, target);
+      this.removeProjectile(projectile);
+      return false;
+    }
+    projectile.x += ((projectile.tx - projectile.x) / remaining) * step;
+    projectile.y += ((projectile.ty - projectile.y) / remaining) * step;
+    return true;
+  }
+
+  private findEnemy(id: number): Enemy | undefined {
+    for (const e of this.enemies) if (e.id === id) return e;
+    return undefined;
+  }
+
+  /**
+   * Calls `visit` for every enemy in order without copying the list, even if
+   * `visit` removes the enemy it was given.
+   */
+  private forEachEnemy(visit: (enemy: Enemy) => void): void {
+    for (let i = 0; i < this.enemies.length; ) {
+      const enemy = this.enemies[i]!;
+      visit(enemy);
+      if (this.enemies[i] === enemy) i++;
     }
   }
 
@@ -615,9 +665,9 @@ export class Game {
     const { tx: x, ty: y, splash, damageType, damage } = projectile;
     this.events.push({ type: 'impact', x, y, splash, damageType });
     if (splash > 0) {
-      for (const enemy of [...this.enemies]) {
+      this.forEachEnemy((enemy) => {
         if (Math.hypot(enemy.x - x, enemy.y - y) <= splash + enemy.type.radius) this.hit(enemy, damage, damageType);
-      }
+      });
     } else if (target) {
       this.hit(target, damage, damageType);
     }
@@ -628,13 +678,13 @@ export class Game {
     for (const id of Object.keys(this.abilityCooldowns) as AbilityId[]) {
       this.abilityCooldowns[id] = Math.max(0, this.abilityCooldowns[id]! - dt);
     }
-    for (const enemy of [...this.enemies]) {
-      if (!enemy.burn) continue;
+    this.forEachEnemy((enemy) => {
+      if (!enemy.burn) return;
       enemy.burn.left -= dt;
       const dps = enemy.burn.dps;
       if (enemy.burn.left <= 0) enemy.burn = undefined;
       this.hit(enemy, dps * dt, 'fire', false);
-    }
+    });
   }
 
   private hit(enemy: Enemy, baseDamage: number, damageType: DamageType, report = true): void {
@@ -650,7 +700,10 @@ export class Game {
   }
 
   private removeProjectile(projectile: Projectile): void {
-    this.projectiles.splice(this.projectiles.indexOf(projectile), 1);
+    const index = this.projectiles.indexOf(projectile);
+    if (index < 0) return;
+    this.projectiles.splice(index, 1);
+    this.projectilePool.release(projectile);
   }
 
   private removeEnemy(enemy: Enemy): void {

@@ -107,7 +107,9 @@ export class GameScene extends Phaser.Scene {
   private towerSprites!: SpriteLayer;
   private unitSprites!: SpriteLayer;
   /** Last x of each unit, to face sprites the way they walk. */
-  private lastX = new Map<string, { x: number; left: boolean }>();
+  /** Last x and facing per unit (enemy ids even, soldier ids odd), reused every frame. */
+  private lastX = new Map<number, { x: number; left: boolean }>();
+  private seenUnits = new Set<number>();
   private baseView!: Phaser.GameObjects.Container;
   private particles!: Particles;
   private floating!: FloatingTexts;
@@ -184,6 +186,7 @@ export class GameScene extends Phaser.Scene {
     this.towerSprites = new SpriteLayer(this, DEPTH.towers - 0.1);
     this.unitSprites = new SpriteLayer(this, DEPTH.units - 0.1);
     this.lastX = new Map();
+    this.seenUnits = new Set();
     this.towerGraphics = this.add.graphics().setDepth(DEPTH.towers);
     this.units = this.add.graphics().setDepth(DEPTH.units);
     ensureEraSprites(this, this.sim.level.era, () => this.drawTowers());
@@ -867,12 +870,16 @@ export class GameScene extends Phaser.Scene {
   }
 
   /** Whether a unit faces left, from how it moved since the last frame. */
-  private facesLeft(key: string, x: number, seen: Set<string>): boolean {
+  private facesLeft(key: number, x: number, seen: Set<number>): boolean {
     seen.add(key);
     const last = this.lastX.get(key);
-    const left = last ? (Math.abs(x - last.x) > 0.01 ? x < last.x : last.left) : false;
-    this.lastX.set(key, { x, left });
-    return left;
+    if (!last) {
+      this.lastX.set(key, { x, left: false });
+      return false;
+    }
+    if (Math.abs(x - last.x) > 0.01) last.left = x < last.x;
+    last.x = x;
+    return last.left;
   }
 
   private drawUnits(): void {
@@ -881,10 +888,11 @@ export class GameScene extends Phaser.Scene {
     const now = this.time.now / 1000;
     const era = this.sim.level.era;
     const sprites = this.unitSprites.begin();
-    const seen = new Set<string>();
+    const seen = this.seenUnits;
+    seen.clear();
     for (const enemy of this.sim.enemies) {
       const sprite = findSprite(this, era, 'enemy', enemy.type.id, enemy.stunLeft > 0 ? 'idle' : 'walk');
-      const left = this.facesLeft(`e${enemy.id}`, enemy.x, seen);
+      const left = this.facesLeft(enemy.id * 2, enemy.x, seen);
       if (sprite) sprites.draw(sprite, enemy.x, enemy.y + enemy.type.radius, { originY: 1, flipX: left, time: now, offset: enemy.id });
       else drawEnemy(g, enemy);
       if (enemy.type.boss) boss = enemy;
@@ -894,7 +902,7 @@ export class GameScene extends Phaser.Scene {
       if (soldier.respawnLeft > 0) continue;
       const tower = this.sim.towers.find((t) => t.id === soldier.towerId);
       if (!tower) continue;
-      const key = `s${soldier.id}`;
+      const key = soldier.id * 2 + 1;
       const moving = Math.abs((this.lastX.get(key)?.x ?? soldier.x) - soldier.x) > 0.01;
       const left = this.facesLeft(key, soldier.x, seen);
       const sprite = findSprite(this, era, 'soldier', tower.type.id, soldier.targetId !== undefined ? 'fight' : moving ? 'walk' : 'idle');

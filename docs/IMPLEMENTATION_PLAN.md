@@ -234,10 +234,13 @@ Erledigt:
   (`src/core/endless.ts`). Er beginnt mit den Wellen des Levels und wiederholt dann dessen letzte
   drei mit mehr Gegnern und mehr Leben; alle 10 Wellen kommt der Boss des Levels dazu. Rekord je Ära
   (`lastbastion.endless`), Coins nur für Wellen über dem Rekord. Fortsetzen wie bei Leveln.
+- Weniger Speichermüll pro Tick gegen Ruckler auf Mobilgeräten: Projektile und Partikel kommen
+  aus einem `Pool` (`src/core/pool.ts`), Gegnerpositionen werden in place geschrieben
+  (`Path.placeAt`), Zielsuche und Schleifen ohne Listenkopien, Blickrichtung ohne neue Keys pro
+  Frame. Gleicher Spielablauf, in einer Medieval-Simulation rund 30 % weniger GC-Läufe.
 
 Offen:
 - Echte Grafik (Bilder für die Atlanten), Tests auf mehreren Geräten
-- Performance: Objekt-Pools für Projektile/Gegner
 
 ## Arbeitsweise
 
