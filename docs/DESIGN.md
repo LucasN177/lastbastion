@@ -321,7 +321,7 @@ Stand: Meilenstein M6. Diese Punkte gleichen Code und Dokument an.
 | Thema | Heute | Ziel |
 |---|---|---|
 | UI-Theme | Steinzeit, Bronzezeit, Mittelalter; spätere Ären erben das Mittelalter | Theme je Ära (3.3) |
-| Gebäudebilder | immer Steinzeit-Motiv | Bild je Ära |
+| Gebäudebilder | Steinzeit, Bronzezeit, Mittelalter; spätere Ären erben das Mittelalter | Bild je Ära |
 | Karten späterer Ären | Platzhalter-Theme `GREEN` | eigenes `EraTheme` |
 | Titelschrift | Systemschriften je Ära (Georgia, Palatino, Constantia) | eigene WOFF2-Schrift je Ära |
 
@@ -335,4 +335,8 @@ die etwas breiteren Karten im Baumenü.
 Titelschrift, Theme-Wahl nach 3.3. Die Titelschriften sind vorerst Systemschriften. Wo eine
 fehlt, fällt sie auf Georgia zurück.
 
-Nächste Schritte: (3) Gebäudebilder je Ära; (4) Sprites nach 7.5.
+**Erledigt (Schritt 3):** `drawBuilding(g, id, era, x, y)` zeichnet die vier Bastionsgebäude je Ära.
+Steinzeit: Holzpfähle, Fellzelte, Strohdach. Bronzezeit: Lehmziegel, Gießofen, Leinenmarkise mit
+Amphoren. Mittelalter: Steinmauer mit Tor, Fachwerk-Schmiede, Turm mit Kegeldach, Handelshaus.
+
+Nächster Schritt: (4) Sprites nach 7.5.

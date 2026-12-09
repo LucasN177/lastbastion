@@ -70,7 +70,7 @@ export class BaseScene extends Phaser.Scene {
     const card = this.add.container(x, y);
     const bg = addPanel(this, 0, 0, CARD_W, CARD_H);
     const icon = this.add.graphics();
-    drawBuilding(icon, id, 0, -CARD_H / 2 + 80);
+    drawBuilding(icon, id, this.save.era, 0, -CARD_H / 2 + 80);
     const pips = this.add.graphics();
     const name = this.add.text(0, -22, '', { fontFamily: UI.fontTitle, fontSize: fontPx('h3'), color: UI.text }).setOrigin(0.5);
     const current = this.add

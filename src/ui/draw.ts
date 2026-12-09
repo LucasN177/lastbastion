@@ -1,6 +1,6 @@
 import type Phaser from 'phaser';
 import type { Enemy } from '../core/game';
-import type { EraId } from '../config/eras';
+import { ERAS, type EraId } from '../config/eras';
 import type { AbilityId, BuildingId, DamageType, EnemyTypeId, ProjectileStyle, TowerTypeId } from '../core/types';
 import { SIGNAL } from './theme';
 
@@ -379,8 +379,8 @@ export function drawBase(g: Phaser.GameObjects.Graphics, era: EraId): void {
   }
 }
 
-/** Pictures of the bastion buildings (stone-age motifs for now), centred on (x, y). */
-export function drawBuilding(g: Phaser.GameObjects.Graphics, id: BuildingId, x: number, y: number): void {
+/** Stone age: wooden stakes, hide tents, a thatched stall. */
+function drawStoneBuilding(g: Phaser.GameObjects.Graphics, id: BuildingId, x: number, y: number): void {
   switch (id) {
     case 'palisade':
       for (let i = 0; i < 7; i++) {
@@ -416,6 +416,158 @@ export function drawBuilding(g: Phaser.GameObjects.Graphics, id: BuildingId, x: 
       g.fillStyle(0x8d6236).fillRect(x - 54, y - 4, 8, 40).fillRect(x + 46, y - 4, 8, 40);
       g.fillStyle(0x5d3a1a).fillRect(x - 50, y + 18, 100, 16);
       g.fillStyle(0xf0c674).fillCircle(x - 20, y + 12, 7).fillCircle(x, y + 10, 7).fillCircle(x + 20, y + 12, 7);
+      break;
+  }
+}
+
+/**
+ * Pictures of the bastion buildings in the look of an era, centred on (x, y),
+ * about 140 x 90 px. Eras without their own pictures use the latest earlier ones.
+ */
+export function drawBuilding(g: Phaser.GameObjects.Graphics, id: BuildingId, era: EraId, x: number, y: number): void {
+  const index = ERAS.findIndex((e) => e.id === era);
+  if (index >= ERAS.findIndex((e) => e.id === 'medieval')) drawMedievalBuilding(g, id, x, y);
+  else if (index >= ERAS.findIndex((e) => e.id === 'bronze')) drawBronzeBuilding(g, id, x, y);
+  else drawStoneBuilding(g, id, x, y);
+}
+
+/** Bronze age: mud brick, cast bronze, linen awnings. */
+function drawBronzeBuilding(g: Phaser.GameObjects.Graphics, id: BuildingId, x: number, y: number): void {
+  switch (id) {
+    case 'palisade': {
+      // Mud-brick wall with battlements.
+      g.fillStyle(0xa8794a).fillRect(x - 68, y - 24, 136, 56);
+      for (let i = 0; i < 5; i++) g.fillRect(x - 68 + i * 30, y - 40, 16, 16);
+      g.lineStyle(2, 0x7a5432);
+      for (let row = 0; row < 4; row++) {
+        const ry = y - 24 + row * 14;
+        g.lineBetween(x - 68, ry, x + 68, ry);
+        for (let c = 0; c < 6; c++) {
+          const cx = x - 68 + c * 28 + (row % 2) * 14;
+          if (cx > x - 68 && cx < x + 68) g.lineBetween(cx, ry, cx, ry + 14);
+        }
+      }
+      g.fillStyle(0x4a3220).fillRect(x - 12, y + 6, 24, 26);
+      break;
+    }
+    case 'smithy':
+      // Clay furnace, a crucible pouring bronze into a mould.
+      g.fillStyle(0x8a5a36).fillRect(x - 64, y + 22, 128, 12);
+      g.fillStyle(0x9c6b42).fillCircle(x - 28, y + 4, 30);
+      g.fillStyle(0x9c6b42).fillRect(x - 58, y + 4, 60, 18);
+      g.fillStyle(0x3a2414).fillRect(x - 40, y + 2, 24, 20);
+      g.fillStyle(0xe25822).fillRect(x - 36, y + 8, 16, 14);
+      g.fillStyle(0xffd54f).fillRect(x - 32, y + 14, 8, 8);
+      g.fillStyle(0x6e6458).fillRect(x - 34, y - 44, 12, 20);
+      g.fillStyle(0xcd7f32).fillRect(x + 18, y - 30, 26, 18);
+      g.lineStyle(4, 0x6b4c2c).lineBetween(x + 44, y - 26, x + 60, y - 40);
+      g.lineStyle(4, 0xffb74d).lineBetween(x + 22, y - 12, x + 30, y + 10);
+      g.fillStyle(0x5a4a3a).fillRect(x + 14, y + 10, 40, 12);
+      g.fillStyle(0xffb74d).fillRect(x + 20, y + 12, 28, 5);
+      break;
+    case 'barracks':
+      // Flat-roofed mud-brick barracks with leaning spears and a banner.
+      g.fillStyle(0xb08452).fillRect(x - 58, y - 14, 96, 48);
+      g.fillStyle(0x8a6038).fillRect(x - 64, y - 22, 108, 10);
+      g.fillStyle(0x3a2414).fillRect(x - 22, y + 6, 22, 28);
+      g.fillStyle(0x3a2414).fillRect(x - 46, y - 2, 12, 10).fillRect(x + 14, y - 2, 12, 10);
+      g.lineStyle(3, 0x6b4c2c);
+      for (const dx of [50, 58, 66]) g.lineBetween(x + dx - 10, y + 34, x + dx, y - 28);
+      g.fillStyle(0xcd7f32);
+      for (const dx of [50, 58, 66]) g.fillTriangle(x + dx - 3, y - 26, x + dx + 3, y - 26, x + dx + 1, y - 36);
+      g.lineStyle(3, 0x5d3a1a).lineBetween(x - 50, y - 22, x - 50, y - 54);
+      g.fillStyle(0x1e88e5).fillTriangle(x - 50, y - 54, x - 26, y - 47, x - 50, y - 40);
+      break;
+    case 'market':
+      // Striped linen awning over amphorae.
+      g.fillStyle(0x8d6236).fillRect(x - 58, y - 24, 7, 58).fillRect(x + 51, y - 24, 7, 58);
+      for (let i = 0; i < 6; i++) {
+        g.fillStyle(i % 2 ? 0xe8dcc4 : 0xb5523b).fillRect(x - 64 + i * 21.3, y - 40, 21.3, 18);
+        g.fillTriangle(x - 64 + i * 21.3, y - 22, x - 64 + (i + 1) * 21.3, y - 22, x - 64 + (i + 0.5) * 21.3, y - 14);
+      }
+      g.fillStyle(0x5d3a1a).fillRect(x - 50, y + 20, 100, 14);
+      for (const dx of [-30, -6, 18]) {
+        g.fillStyle(0xb5653a).fillEllipse(x + dx, y + 6, 18, 26);
+        g.fillRect(x + dx - 3, y - 12, 6, 8);
+        g.fillStyle(0x3a2414).fillRect(x + dx - 9, y + 4, 18, 2);
+      }
+      g.fillStyle(0xf0c674).fillCircle(x + 38, y + 14, 5).fillCircle(x + 44, y + 12, 5);
+      break;
+  }
+}
+
+/** Middle ages: dressed stone, timber framing, iron. */
+function drawMedievalBuilding(g: Phaser.GameObjects.Graphics, id: BuildingId, x: number, y: number): void {
+  switch (id) {
+    case 'palisade': {
+      // Stone curtain wall with merlons and a gate.
+      g.fillStyle(0x8e8a82).fillRect(x - 68, y - 22, 136, 54);
+      for (let i = 0; i < 6; i++) g.fillRect(x - 68 + i * 26, y - 38, 16, 16);
+      g.lineStyle(2, 0x6a665e);
+      for (let row = 0; row < 4; row++) {
+        const ry = y - 22 + row * 13.5;
+        g.lineBetween(x - 68, ry, x + 68, ry);
+        for (let c = 0; c < 6; c++) {
+          const cx = x - 68 + c * 26 + (row % 2) * 13;
+          if (cx > x - 68 && cx < x + 68) g.lineBetween(cx, ry, cx, ry + 13.5);
+        }
+      }
+      g.fillStyle(0x3a2a1c).fillRect(x - 14, y + 4, 28, 28);
+      g.fillCircle(x, y + 4, 14);
+      g.lineStyle(2, 0x5d5d5d);
+      for (const dx of [-7, 0, 7]) g.lineBetween(x + dx, y - 6, x + dx, y + 32);
+      break;
+    }
+    case 'smithy':
+      // Timber-framed forge with a chimney, anvil in front.
+      g.fillStyle(0xd8c8a8).fillRect(x - 60, y - 16, 70, 50);
+      g.lineStyle(4, 0x4a3220);
+      g.strokeRect(x - 60, y - 16, 70, 50);
+      g.lineBetween(x - 60, y - 16, x - 25, y + 34);
+      g.lineBetween(x + 10, y - 16, x - 25, y + 34);
+      g.fillStyle(0x6a3a28).fillTriangle(x - 68, y - 16, x + 18, y - 16, x - 25, y - 50);
+      g.fillStyle(0x7d7468).fillRect(x - 8, y - 56, 12, 30);
+      g.fillStyle(0x9e9e9e, 0.6).fillCircle(x - 2, y - 62, 6).fillCircle(x + 6, y - 70, 5);
+      g.fillStyle(0xe25822).fillRect(x - 40, y + 14, 14, 20);
+      g.fillStyle(0x4a4a50).fillRect(x + 22, y + 10, 40, 10);
+      g.fillRect(x + 32, y + 20, 18, 14);
+      g.fillTriangle(x + 22, y + 10, x + 22, y + 20, x + 12, y + 12);
+      g.lineStyle(5, 0x8d6236).lineBetween(x + 36, y - 22, x + 52, y + 4);
+      g.fillStyle(0x5c5c66).fillRect(x + 28, y - 30, 18, 12);
+      break;
+    case 'barracks':
+      // Round stone tower with a conical roof and the blue banner.
+      g.fillStyle(0x8e8a82).fillRect(x - 26, y - 18, 52, 52);
+      g.fillStyle(0x6a665e).fillRect(x - 26, y - 18, 10, 52);
+      g.fillStyle(0x2f4a7a).fillTriangle(x - 34, y - 18, x + 34, y - 18, x, y - 58);
+      g.fillStyle(0x3a2a1c).fillRect(x - 9, y + 12, 18, 22);
+      g.fillCircle(x, y + 12, 9);
+      g.fillStyle(0x2b2b2b).fillRect(x - 3, y - 8, 6, 12);
+      for (const dx of [-58, 42]) {
+        g.fillStyle(0x7a7066).fillRect(x + dx, y + 4, 16, 30);
+        g.fillStyle(0x6a665e).fillRect(x + dx - 2, y - 2, 20, 6);
+      }
+      g.lineStyle(3, 0x4a3220).lineBetween(x, y - 58, x, y - 74);
+      g.fillStyle(0x1e88e5).fillRect(x, y - 74, 22, 12);
+      break;
+    case 'market':
+      // Gabled merchant's house with a sign and coin sacks.
+      g.fillStyle(0xe6d6b4).fillRect(x - 48, y - 18, 64, 52);
+      g.lineStyle(4, 0x4a3220);
+      g.strokeRect(x - 48, y - 18, 64, 52);
+      g.lineBetween(x - 48, y + 8, x + 16, y + 8);
+      g.lineBetween(x - 16, y - 18, x - 16, y + 34);
+      g.fillStyle(0x6a3a28).fillTriangle(x - 56, y - 18, x + 24, y - 18, x - 16, y - 54);
+      g.fillStyle(0x3a2a1c).fillRect(x - 40, y + 14, 16, 20);
+      g.fillStyle(0x88a8c8).fillRect(x - 8, y - 10, 16, 12);
+      g.lineStyle(3, 0x4a3220).lineBetween(x + 16, y - 6, x + 40, y - 6);
+      g.fillStyle(0xb8862b).fillRect(x + 28, y - 4, 18, 14);
+      g.fillStyle(0xf0c674).fillCircle(x + 37, y + 3, 4);
+      for (const dx of [36, 54]) {
+        g.fillStyle(0xa58a5c).fillCircle(x + dx, y + 24, 10);
+        g.fillTriangle(x + dx - 5, y + 16, x + dx + 5, y + 16, x + dx, y + 8);
+      }
+      g.fillStyle(0xf0c674).fillCircle(x + 45, y + 32, 4);
       break;
   }
 }
