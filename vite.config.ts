@@ -48,6 +48,12 @@ export default defineConfig({
             handler: 'StaleWhileRevalidate',
             options: { cacheName: 'sprites', expiration: { maxEntries: 40 } },
           },
+          {
+            // 3D bastion per era (src/ui/bastion3d.ts), kept once loaded.
+            urlPattern: /\/models\//,
+            handler: 'StaleWhileRevalidate',
+            options: { cacheName: 'models', expiration: { maxEntries: 20 } },
+          },
         ],
       },
     }),
