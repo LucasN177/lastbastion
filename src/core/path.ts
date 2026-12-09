@@ -42,15 +42,25 @@ export class Path {
 
   /** Shortest distance from `point` to any part of the path. */
   distanceTo(point: Point): number {
-    let best = Infinity;
-    for (const { from, to, length } of this.segments) {
+    return this.closest(point).gap;
+  }
+
+  /** The point on the path nearest to `point`. */
+  nearestPoint(point: Point): Point {
+    return this.positionAt(this.closest(point).along);
+  }
+
+  private closest(point: Point): { gap: number; along: number } {
+    let best = { gap: Infinity, along: 0 };
+    for (const { from, to, length, start } of this.segments) {
       const t =
         length === 0
           ? 0
           : Math.min(1, Math.max(0, ((point.x - from.x) * (to.x - from.x) + (point.y - from.y) * (to.y - from.y)) / (length * length)));
       const x = from.x + (to.x - from.x) * t;
       const y = from.y + (to.y - from.y) * t;
-      best = Math.min(best, Math.hypot(point.x - x, point.y - y));
+      const gap = Math.hypot(point.x - x, point.y - y);
+      if (gap < best.gap) best = { gap, along: start + t * length };
     }
     return best;
   }

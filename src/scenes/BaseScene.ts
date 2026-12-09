@@ -23,7 +23,7 @@ import { COLORS, FONT_SANS, FONT_SERIF } from '../ui/theme';
 import { attachViewport } from '../ui/viewport';
 import { addTitle, CoinLabel } from '../ui/widgets';
 
-const CARD_W = 340;
+const CARD_W = 280;
 const CARD_H = 380;
 
 /** The bastion between levels: spend campaign coins on permanent upgrades. */
@@ -45,7 +45,7 @@ export class BaseScene extends Phaser.Scene {
     this.coins = new CoinLabel(this, 0, 70);
     this.particles = new Particles(this, 10);
 
-    const gap = 30;
+    const gap = 20;
     const total = BUILDING_ORDER.length * CARD_W + (BUILDING_ORDER.length - 1) * gap;
     BUILDING_ORDER.forEach((id, i) => this.createCard(id, GAME_WIDTH / 2 - total / 2 + CARD_W / 2 + i * (CARD_W + gap), 330));
     this.createEraPanel();
@@ -72,18 +72,18 @@ export class BaseScene extends Phaser.Scene {
     const pips = this.add.graphics();
     const name = this.add.text(0, -22, '', { fontFamily: FONT_SERIF, fontSize: '32px', color: COLORS.text }).setOrigin(0.5);
     const current = this.add
-      .text(0, 26, '', { fontFamily: FONT_SANS, fontSize: '21px', color: COLORS.text, align: 'center' })
+      .text(0, 26, '', { fontFamily: FONT_SANS, fontSize: '19px', color: COLORS.text, align: 'center' })
       .setOrigin(0.5);
     const next = this.add
-      .text(0, 58, '', { fontFamily: FONT_SANS, fontSize: '19px', color: COLORS.textMuted, align: 'center' })
+      .text(0, 58, '', { fontFamily: FONT_SANS, fontSize: '16px', color: COLORS.textMuted, align: 'center', wordWrap: { width: CARD_W - 24 } })
       .setOrigin(0.5);
     const button = new Button(this, {
       x: 0,
       y: CARD_H / 2 - 58,
-      width: 260,
+      width: 230,
       height: 84,
       label: '',
-      fontSize: 24,
+      fontSize: 22,
       onPress: () => {
         if (!upgradeBuilding(this.save, building).ok) return;
         saveGame(this.save);
@@ -181,6 +181,18 @@ function drawBuilding(g: Phaser.GameObjects.Graphics, id: BuildingId, x: number,
       g.fillStyle(0xffd54f).fillCircle(x + 50, y - 26, 5);
       g.lineStyle(6, 0x8d6236).lineBetween(x - 10, y - 46, x + 18, y - 18);
       g.fillStyle(0x6f6a60).fillRect(x - 22, y - 56, 24, 14);
+      break;
+    case 'barracks':
+      // Hide tents around a fire.
+      for (const dx of [-44, 44]) {
+        g.fillStyle(0x6d4c2a).fillTriangle(x + dx - 28, y + 30, x + dx + 28, y + 30, x + dx, y - 22);
+        g.fillStyle(0x2b1d10).fillTriangle(x + dx - 7, y + 30, x + dx + 7, y + 30, x + dx, y + 12);
+      }
+      g.fillStyle(0x5d3a1a).fillRect(x - 12, y + 24, 24, 6);
+      g.fillStyle(0xe25822).fillTriangle(x - 9, y + 24, x + 9, y + 24, x, y + 4);
+      g.fillStyle(0xffd54f).fillTriangle(x - 4, y + 24, x + 4, y + 24, x, y + 12);
+      g.lineStyle(3, 0x5d3a1a).lineBetween(x - 4, y - 40, x - 4, y - 10);
+      g.fillStyle(0x1e88e5).fillTriangle(x - 4, y - 40, x + 18, y - 34, x - 4, y - 28);
       break;
     case 'market':
       g.fillStyle(0xb8862b).fillTriangle(x - 64, y - 4, x + 64, y - 4, x, y - 50);

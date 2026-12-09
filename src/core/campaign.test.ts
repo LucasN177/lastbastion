@@ -103,9 +103,9 @@ describe('base buildings', () => {
 
   it('turns building levels into in-level modifiers', () => {
     const save = newSave();
-    expect(modifiersFor(save, BUILDINGS)).toEqual({ damage: 1, bonusBaseHp: 0, bonusStartCoins: 0 });
-    save.buildings = { palisade: 2, smithy: 1, market: 3 };
-    expect(modifiersFor(save, BUILDINGS)).toEqual({ damage: 1.1, bonusBaseHp: 10, bonusStartCoins: 100 });
+    expect(modifiersFor(save, BUILDINGS)).toEqual({ damage: 1, bonusBaseHp: 0, bonusStartCoins: 0, troopHp: 1 });
+    save.buildings = { palisade: 2, smithy: 1, market: 3, barracks: 2 };
+    expect(modifiersFor(save, BUILDINGS)).toEqual({ damage: 1.1, bonusBaseHp: 10, bonusStartCoins: 100, troopHp: 1.15 });
   });
 });
 

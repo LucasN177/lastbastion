@@ -114,13 +114,83 @@ export const TOWERS: Record<TowerTypeId, TowerType> = {
       { cost: 300, damage: 240, range: 390, cooldown: 2.8, splash: 90 },
     ],
   },
+
+  // --- Barracks: soldiers block enemies on the path ---------------------------
+  /** Stone age: two club warriors. */
+  camp: {
+    id: 'camp',
+    name: 'Kriegerlager',
+    era: 'stone',
+    damageType: 'blunt',
+    projectileSpeed: 0,
+    projectile: 'stone',
+    sound: 'build',
+    color: 0x8d6236,
+    troop: { name: 'Keulenkrieger', color: 0xb5651d },
+    levels: [
+      { cost: 90, damage: 12, range: 170, cooldown: 1, troops: { count: 2, hp: 120, respawn: 8 } },
+      { cost: 70, damage: 18, range: 175, cooldown: 1, troops: { count: 2, hp: 180, respawn: 7 } },
+      { cost: 110, damage: 26, range: 180, cooldown: 0.9, troops: { count: 3, hp: 260, respawn: 6 } },
+    ],
+  },
+  /** Bronze age: three spearmen with bronze shields. */
+  spearmen: {
+    id: 'spearmen',
+    name: 'Speerkämpfer',
+    era: 'bronze',
+    damageType: 'pierce',
+    projectileSpeed: 0,
+    projectile: 'stone',
+    sound: 'build',
+    color: 0xcd7f32,
+    troop: { name: 'Speerkämpfer', color: 0xcd7f32 },
+    levels: [
+      { cost: 160, damage: 24, range: 180, cooldown: 0.9, troops: { count: 3, hp: 270, respawn: 7 } },
+      { cost: 120, damage: 33, range: 185, cooldown: 0.9, troops: { count: 3, hp: 390, respawn: 6 } },
+      { cost: 170, damage: 45, range: 190, cooldown: 0.8, troops: { count: 3, hp: 540, respawn: 5 } },
+    ],
+  },
+  /** Middle ages: three armoured knights. */
+  knights: {
+    id: 'knights',
+    name: 'Ritterhalle',
+    era: 'medieval',
+    damageType: 'blunt',
+    projectileSpeed: 0,
+    projectile: 'stone',
+    sound: 'build',
+    color: 0x7a7a8c,
+    troop: { name: 'Ritter', color: 0xc8ccd4 },
+    levels: [
+      { cost: 260, damage: 51, range: 190, cooldown: 1, troops: { count: 3, hp: 600, respawn: 7 } },
+      { cost: 190, damage: 72, range: 195, cooldown: 1, troops: { count: 3, hp: 840, respawn: 6 } },
+      { cost: 260, damage: 99, range: 200, cooldown: 0.9, troops: { count: 3, hp: 1140, respawn: 5 } },
+    ],
+  },
 };
 
-export const TOWER_ORDER: readonly TowerTypeId[] = ['slingshot', 'spear', 'fire', 'archer', 'catapult', 'crossbow', 'trebuchet'];
+export const TOWER_ORDER: readonly TowerTypeId[] = [
+  'slingshot',
+  'spear',
+  'fire',
+  'archer',
+  'catapult',
+  'crossbow',
+  'trebuchet',
+  'camp',
+  'spearmen',
+  'knights',
+];
 
-/** Towers the bastion can build once it has reached the given era, oldest first. */
-export function towersForEra(era: EraId): TowerTypeId[] {
-  return TOWER_ORDER.filter((id) => eraIndex(TOWERS[id].era) <= eraIndex(era));
+/**
+ * What the build menu offers once the bastion has reached `era`: every ranged
+ * tower so far, oldest first, plus only the newest barracks (when troops are unlocked).
+ */
+export function towersForEra(era: EraId, troops = false): TowerTypeId[] {
+  const reached = TOWER_ORDER.filter((id) => eraIndex(TOWERS[id].era) <= eraIndex(era));
+  const ranged = reached.filter((id) => !TOWERS[id].troop);
+  const barracks = reached.filter((id) => TOWERS[id].troop).at(-1);
+  return troops && barracks ? [...ranged, barracks] : ranged;
 }
 
 export const DAMAGE_TYPE_NAMES: Record<DamageType, string> = {

@@ -17,7 +17,17 @@ export type EnemyTypeId =
   | 'knight'
   | 'ram'
   | 'siegeTower';
-export type TowerTypeId = 'slingshot' | 'spear' | 'fire' | 'archer' | 'catapult' | 'crossbow' | 'trebuchet';
+export type TowerTypeId =
+  | 'slingshot'
+  | 'spear'
+  | 'fire'
+  | 'archer'
+  | 'catapult'
+  | 'crossbow'
+  | 'trebuchet'
+  | 'camp'
+  | 'spearmen'
+  | 'knights';
 
 /** How a projectile is drawn. */
 export type ProjectileStyle = 'stone' | 'spear' | 'fire' | 'arrow' | 'boulder' | 'bolt';
@@ -53,6 +63,18 @@ export interface TowerLevel {
   cooldown: number;
   /** Radius of area damage around the impact; 0 or missing = single target. */
   splash?: number;
+  /**
+   * Barracks only: the soldiers it keeps on the path. `damage` and `cooldown`
+   * are then per soldier, `range` limits where the rally point may be.
+   */
+  troops?: TroopLevel;
+}
+
+export interface TroopLevel {
+  count: number;
+  hp: number;
+  /** Seconds until a fallen soldier returns. */
+  respawn: number;
 }
 
 export interface TowerType {
@@ -65,6 +87,8 @@ export interface TowerType {
   projectile: ProjectileStyle;
   sound: SfxName;
   color: number;
+  /** Barracks only: what its soldiers are called and look like. */
+  troop?: { name: string; color: number };
   /** At least one level; index 0 is the freshly built tower. */
   levels: TowerLevel[];
 }
@@ -99,7 +123,7 @@ export interface LevelDefinition {
   baseHp: number;
 }
 
-export type BuildingId = 'palisade' | 'smithy' | 'market';
+export type BuildingId = 'palisade' | 'smithy' | 'market' | 'barracks';
 
 export interface BuildingLevel {
   cost: number;
@@ -124,4 +148,6 @@ export interface Modifiers {
   damage: number;
   bonusBaseHp: number;
   bonusStartCoins: number;
+  /** Multiplier on soldier hit points. */
+  troopHp: number;
 }

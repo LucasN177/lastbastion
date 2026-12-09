@@ -80,7 +80,69 @@ export function drawTower(g: Phaser.GameObjects.Graphics, id: TowerTypeId, x: nu
       g.fillStyle(0x7d7468).fillCircle(x - 26 * s, y - 10 * s, 5 * s);
       break;
     }
+    case 'camp': {
+      // Hide tent with crossed clubs.
+      g.fillStyle(0x6d4c2a).fillTriangle(x - 26 * s, y + 20 * s, x + 26 * s, y + 20 * s, x, y - 24 * s);
+      g.fillStyle(0x9b7a4d).fillTriangle(x - 18 * s, y + 20 * s, x + 18 * s, y + 20 * s, x, y - 14 * s);
+      g.fillStyle(0x2b1d10).fillTriangle(x - 7 * s, y + 20 * s, x + 7 * s, y + 20 * s, x, y + 2 * s);
+      g.lineStyle(4 * s, 0x5d3a1a);
+      g.lineBetween(x - 22 * s, y - 22 * s, x - 8 * s, y - 6 * s);
+      g.lineBetween(x + 22 * s, y - 22 * s, x + 8 * s, y - 6 * s);
+      break;
+    }
+    case 'spearmen': {
+      g.fillStyle(0xb08850).fillRect(x - 24 * s, y - 14 * s, 48 * s, 36 * s);
+      g.fillStyle(0xc9a66b).fillRect(x - 27 * s, y - 20 * s, 54 * s, 8 * s);
+      g.fillStyle(0x3a2a1c).fillRect(x - 7 * s, y + 4 * s, 14 * s, 18 * s);
+      g.lineStyle(3 * s, 0x8d6236);
+      g.lineBetween(x - 18 * s, y - 34 * s, x - 18 * s, y - 20 * s);
+      g.lineBetween(x + 18 * s, y - 34 * s, x + 18 * s, y - 20 * s);
+      g.fillStyle(0xcd7f32).fillTriangle(x - 21 * s, y - 32 * s, x - 15 * s, y - 32 * s, x - 18 * s, y - 40 * s);
+      g.fillTriangle(x + 15 * s, y - 32 * s, x + 21 * s, y - 32 * s, x + 18 * s, y - 40 * s);
+      g.fillStyle(0xcd7f32).fillCircle(x, y - 4 * s, 6 * s);
+      break;
+    }
+    case 'knights': {
+      g.fillStyle(0x6a665e).fillRect(x - 26 * s, y - 16 * s, 52 * s, 38 * s);
+      g.fillStyle(0x8f8a80).fillRect(x - 22 * s, y - 12 * s, 44 * s, 30 * s);
+      g.fillStyle(0x6a665e);
+      for (const dx of [-26, -12, 2, 16]) g.fillRect(x + dx * s, y - 24 * s, 10 * s, 8 * s);
+      g.fillStyle(0x2b1d10).fillRoundedRect(x - 8 * s, y + 2 * s, 16 * s, 20 * s, { tl: 8 * s, tr: 8 * s, bl: 0, br: 0 });
+      g.lineStyle(2.5 * s, 0x4a2f15).lineBetween(x + 22 * s, y - 24 * s, x + 22 * s, y - 42 * s);
+      g.fillStyle(0xb71c1c).fillTriangle(x + 22 * s, y - 42 * s, x + 36 * s, y - 37 * s, x + 22 * s, y - 32 * s);
+      break;
+    }
   }
+}
+
+/** A soldier of a barracks, centred on (x, y). */
+export function drawSoldier(g: Phaser.GameObjects.Graphics, kind: TowerTypeId, x: number, y: number, color: number, hpRatio: number): void {
+  const r = 9;
+  g.fillStyle(0x000000, 0.25).fillEllipse(x, y + r * 0.8, r * 2.2, r * 0.7);
+  g.fillStyle(color).fillCircle(x, y, r);
+  g.lineStyle(2, 0x1d3a5f).strokeCircle(x, y, r);
+  switch (kind) {
+    case 'camp':
+      g.lineStyle(3, 0x5d3a1a).lineBetween(x + 5, y + 2, x + 12, y - 10);
+      break;
+    case 'spearmen':
+      g.lineStyle(2, 0xd7c9a8).lineBetween(x + 6, y + 8, x + 12, y - 14);
+      g.fillStyle(0x8d6236).fillCircle(x - 6, y + 1, 5);
+      break;
+    default:
+      g.fillStyle(0x8c8c9c).fillRect(x - 5, y - 6, 10, 4);
+      g.lineStyle(2, 0xe0e0e0).lineBetween(x + 7, y + 4, x + 13, y - 10);
+  }
+  if (hpRatio < 1) {
+    g.fillStyle(0x000000, 0.7).fillRect(x - 11, y - r - 8, 22, 4);
+    g.fillStyle(0x64b5f6).fillRect(x - 10, y - r - 7, 20 * Math.max(0, hpRatio), 2);
+  }
+}
+
+/** A small banner marking a rally point. */
+export function drawRallyFlag(g: Phaser.GameObjects.Graphics, x: number, y: number, color: number, alpha = 1): void {
+  g.lineStyle(2, 0x3a2a1c, alpha).lineBetween(x, y + 6, x, y - 22);
+  g.fillStyle(color, alpha).fillTriangle(x, y - 22, x + 14, y - 17, x, y - 12);
 }
 
 /** Small gold pips under a tower showing its level (1–3). */

@@ -8,7 +8,9 @@ import { getEra, type EraId } from '../config/eras';
 import { DAMAGE_TYPE_NAMES, TARGET_NAMES, TOWERS, towersForEra } from '../config/towers';
 import {
   buildCost,
+  ENGAGE_RADIUS,
   Game,
+  isBarracks,
   sellValue,
   TARGET_PRIORITIES,
   TICK,
@@ -18,12 +20,12 @@ import {
   type GameEvent,
   type Tower,
 } from '../core/game';
-import { modifiersFor, recordResult, type RecordedResult } from '../core/campaign';
+import { modifiersFor, recordResult, troopsUnlocked, type RecordedResult } from '../core/campaign';
 import { Path } from '../core/path';
 import type { BuildSlot, DamageType, TowerTypeId } from '../core/types';
 import { loadGame, saveGame } from '../storage';
 import { Button } from '../ui/Button';
-import { drawEnemy, drawLevelPips, drawTower } from '../ui/draw';
+import { drawEnemy, drawLevelPips, drawRallyFlag, drawSoldier, drawTower } from '../ui/draw';
 import { FloatingTexts, Particles } from '../ui/effects';
 import { COLORS, FONT_SANS, FONT_SERIF, MIN_TOUCH } from '../ui/theme';
 import { attachViewport, computeView, type View } from '../ui/viewport';
@@ -69,6 +71,10 @@ export class GameScene extends Phaser.Scene {
   private refreshPopup?: () => void;
   private pauseMenu?: Phaser.GameObjects.Container;
   private hintStage = 0;
+  /** Whether the bastion can recruit troops (Kaserne built). */
+  private troops = false;
+  /** Set while the player picks a new rally point for this barracks slot. */
+  private rallyFor?: BuildSlot;
 
   constructor() {
     super('Game');
@@ -82,6 +88,8 @@ export class GameScene extends Phaser.Scene {
     // Scenes are reused on restart, so all state is reset here.
     const save = loadGame();
     this.era = save.era;
+    this.troops = troopsUnlocked(save);
+    this.rallyFor = undefined;
     const modifiers = modifiersFor(save, BUILDINGS);
     this.sim = new Game(LEVELS[this.levelIndex]!, { enemies: ENEMIES, towers: TOWERS }, modifiers);
     this.view = computeView(this);
@@ -209,7 +217,10 @@ export class GameScene extends Phaser.Scene {
       .zone(GAME_WIDTH / 2, GAME_HEIGHT / 2, 10000, 10000)
       .setDepth(DEPTH.map)
       .setInteractive()
-      .on('pointerdown', () => this.closePopup());
+      .on('pointerdown', (pointer: Phaser.Input.Pointer) => {
+        if (this.rallyFor) this.placeRally(this.rallyFor, { x: pointer.worldX, y: pointer.worldY });
+        else this.closePopup();
+      });
   }
 
   // --- HUD -----------------------------------------------------------------
@@ -314,6 +325,10 @@ export class GameScene extends Phaser.Scene {
 
   private onSlotPressed(slot: BuildSlot): void {
     if (this.sim.isOver || this.paused) return;
+    if (this.rallyFor) {
+      this.cancelRally();
+      return;
+    }
     const tower = this.sim.towerAt(slot.id);
     this.closePopup();
     if (tower) this.openTowerPanel(slot, tower);
@@ -331,7 +346,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private openBuildMenu(slot: BuildSlot): void {
-    const towers = towersForEra(this.era);
+    const towers = towersForEra(this.era, this.troops);
     const cardW = 150;
     const cardH = 168;
     const gap = 12;
@@ -359,7 +374,7 @@ export class GameScene extends Phaser.Scene {
       drawTower(icon, id, 0, -44, 1.05);
       const name = this.add.text(0, 6, type.name, { fontFamily: FONT_SANS, fontSize: '20px', color: COLORS.text }).setOrigin(0.5);
       const kind = this.add
-        .text(0, 34, DAMAGE_TYPE_NAMES[type.damageType], { fontFamily: FONT_SANS, fontSize: '18px', color: COLORS.textMuted })
+        .text(0, 34, type.troop ? 'Truppen' : DAMAGE_TYPE_NAMES[type.damageType], { fontFamily: FONT_SANS, fontSize: '18px', color: COLORS.textMuted })
         .setOrigin(0.5);
       const costText = this.add.text(0, 62, `${cost}`, { fontFamily: FONT_SANS, fontSize: '28px', color: COLORS.textGold }).setOrigin(0.5);
       const hit = this.add.zone(0, 0, cardW, cardH).setInteractive({ useHandCursor: true });
@@ -420,12 +435,14 @@ export class GameScene extends Phaser.Scene {
         color: COLORS.textGold,
       })
       .setOrigin(0, 0);
-    const parts = [
-      `Schaden ${this.sim.towerDamage(tower)}`,
-      `Reichweite ${stats.range}`,
-      DAMAGE_TYPE_NAMES[tower.type.damageType],
-      ...(stats.splash ? [`Fläche ${stats.splash}`] : []),
-    ];
+    const parts = stats.troops
+      ? [`${stats.troops.count} ${tower.type.troop!.name}`, `Leben ${this.sim.soldierHp(tower)}`, `Schaden ${this.sim.towerDamage(tower)}`]
+      : [
+          `Schaden ${this.sim.towerDamage(tower)}`,
+          `Reichweite ${stats.range}`,
+          DAMAGE_TYPE_NAMES[tower.type.damageType],
+          ...(stats.splash ? [`Fläche ${stats.splash}`] : []),
+        ];
     const info = this.add
       .text(-width / 2 + 20, -height / 2 + 54, parts.join(' · '), { fontFamily: FONT_SANS, fontSize: '20px', color: COLORS.text })
       .setOrigin(0, 0);
@@ -445,19 +462,29 @@ export class GameScene extends Phaser.Scene {
         if (this.sim.upgrade(slot.id).ok) this.reopenTowerPanel(slot);
       },
     });
-    const targeting: Button = new Button(this, {
-      x: 0,
-      y: buttonY,
-      width: buttonW,
-      height: 84,
-      fontSize: 20,
-      label: `Ziel\n${TARGET_NAMES[tower.targeting]}`,
-      onPress: () => {
-        const next = TARGET_PRIORITIES[(TARGET_PRIORITIES.indexOf(tower.targeting) + 1) % TARGET_PRIORITIES.length]!;
-        this.sim.setTargeting(slot.id, next);
-        targeting.setLabel(`Ziel\n${TARGET_NAMES[next]}`);
-      },
-    });
+    const targeting: Button = isBarracks(tower.type)
+      ? new Button(this, {
+          x: 0,
+          y: buttonY,
+          width: buttonW,
+          height: 84,
+          fontSize: 20,
+          label: 'Sammel-\npunkt',
+          onPress: () => this.startRally(slot),
+        })
+      : new Button(this, {
+          x: 0,
+          y: buttonY,
+          width: buttonW,
+          height: 84,
+          fontSize: 20,
+          label: `Ziel\n${TARGET_NAMES[tower.targeting]}`,
+          onPress: () => {
+            const next = TARGET_PRIORITIES[(TARGET_PRIORITIES.indexOf(tower.targeting) + 1) % TARGET_PRIORITIES.length]!;
+            this.sim.setTargeting(slot.id, next);
+            targeting.setLabel(`Ziel\n${TARGET_NAMES[next]}`);
+          },
+        });
     const sell = new Button(this, {
       x: buttonW + 12,
       y: buttonY,
@@ -500,7 +527,38 @@ export class GameScene extends Phaser.Scene {
     this.range.lineStyle(2, 0xffffff, 0.5).strokeCircle(slot.x, slot.y, radius);
   }
 
+  // --- Rally points ----------------------------------------------------------
+
+  private startRally(slot: BuildSlot): void {
+    const tower = this.sim.towerAt(slot.id);
+    if (!tower) return;
+    this.closePopup();
+    this.rallyFor = slot;
+    this.previewRange(slot, towerStats(tower).range);
+    this.showHint('Tippe auf den Weg, um den Sammelpunkt zu setzen');
+  }
+
+  private placeRally(slot: BuildSlot, point: { x: number; y: number }): void {
+    const result = this.sim.setRally(slot.id, point);
+    if (!result.ok) {
+      sfx.play('deny');
+      const message = result.reason === 'outOfRange' ? 'Außer Reichweite' : 'Nur auf dem Weg';
+      this.floating.show(point.x, point.y - 20, message, COLORS.danger, 24);
+      return;
+    }
+    sfx.play('click');
+    this.particles.ring(result.point.x, result.point.y, ENGAGE_RADIUS, 0x64b5f6);
+    this.cancelRally();
+  }
+
+  private cancelRally(): void {
+    this.rallyFor = undefined;
+    this.range.clear();
+    this.hideHint();
+  }
+
   private closePopup(): void {
+    if (this.rallyFor) this.cancelRally();
     this.popup?.destroy();
     this.popup = undefined;
     this.refreshPopup = undefined;
@@ -552,6 +610,7 @@ export class GameScene extends Phaser.Scene {
     for (const tower of this.sim.towers) {
       drawTower(g, tower.type.id, tower.x, tower.y);
       drawLevelPips(g, tower.x, tower.y + 36, tower.level, tower.type.levels.length);
+      if (tower.rally) drawRallyFlag(g, tower.rally.x + 22, tower.rally.y, tower.type.troop!.color, 0.85);
     }
   }
 
@@ -561,6 +620,12 @@ export class GameScene extends Phaser.Scene {
     for (const enemy of this.sim.enemies) {
       drawEnemy(g, enemy);
       if (enemy.type.boss) boss = enemy;
+    }
+    for (const soldier of this.sim.soldiers) {
+      if (soldier.respawnLeft > 0) continue;
+      const tower = this.sim.towers.find((t) => t.id === soldier.towerId);
+      if (!tower) continue;
+      drawSoldier(g, tower.type.id, soldier.x, soldier.y, tower.type.troop!.color, soldier.hp / soldier.maxHp);
     }
     for (const p of this.sim.projectiles) {
       switch (TOWERS[p.towerType].projectile) {
@@ -614,6 +679,16 @@ export class GameScene extends Phaser.Scene {
         this.drawTowers();
         this.particles.burst(event.tower.x, event.tower.y, 0xf0c674, 16, 160, 3, 0.6);
         sfx.play('upgrade');
+        break;
+      case 'rallyMoved':
+        this.drawTowers();
+        break;
+      case 'soldierSpawned':
+        this.particles.burst(event.soldier.x, event.soldier.y, 0x64b5f6, 6, 80, 2.5);
+        break;
+      case 'soldierDied':
+        this.particles.burst(event.soldier.x, event.soldier.y, 0x90a4ae, 10, 120, 3);
+        sfx.play('baseHit');
         break;
       case 'towerSold':
         this.drawTowers();

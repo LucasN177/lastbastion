@@ -151,3 +151,29 @@ describe('campaign order', () => {
     expect(new Set(LEVELS.map((l) => l.id)).size).toBe(LEVELS.length);
   });
 });
+
+describe('troop balancing', () => {
+  const withTroops = (base: keyof typeof BASE): Modifiers => {
+    const save = newSave();
+    save.buildings = { ...BASE[base], barracks: 1 };
+    return modifiersFor(save, BUILDINGS);
+  };
+  const TROOP_MIX = {
+    stone: ['camp', 'slingshot', 'spear', 'fire', 'slingshot', 'spear'],
+    bronze: ['spearmen', 'archer', 'catapult', 'archer', 'fire', 'catapult'],
+    medieval: ['knights', 'crossbow', 'trebuchet', 'crossbow', 'archer', 'catapult'],
+  } satisfies Record<string, TowerTypeId[]>;
+
+  it.each([
+    [LEVEL_3, 'medium', 'stone'],
+    [BRONZE_2, 'bronzeStart', 'bronze'],
+    [BRONZE_3, 'bronzeStart', 'bronze'],
+    [MEDIEVAL_3, 'medievalStart', 'medieval'],
+  ] as const)('a barracks in the mix wins %s', (level, base, era) => {
+    expect(playGreedy(level, withTroops(base), TROOP_MIX[era]).status).toBe('won');
+  });
+
+  it('troops do not make the base upgrades unnecessary', () => {
+    expect(playGreedy(LEVEL_3, withTroops('none'), TROOP_MIX.stone).status).toBe('lost');
+  });
+});

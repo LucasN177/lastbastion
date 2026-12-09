@@ -163,3 +163,89 @@ describe('Game', () => {
     expect(fired?.type === 'towerFired' && fired.projectile.targetId).toBe(expectedId);
   });
 });
+
+describe('troops', () => {
+  const troopLevel = () => level({ startCoins: 1000, waves: [{ groups: [{ enemy: 'brute', count: 1, interval: 1 }] }] });
+
+  it('stations soldiers at a rally point on the path next to the barracks', () => {
+    const game = new Game(troopLevel(), catalog);
+    game.build('a', 'camp');
+    const tower = game.towerAt('a')!;
+    expect(tower.rally).toEqual({ x: 300, y: 0 });
+    expect(game.soldiersOf(tower)).toHaveLength(2);
+    run(game, 3);
+    for (const soldier of game.soldiersOf(tower)) expect(Math.hypot(soldier.x - 300, soldier.y)).toBeLessThan(25);
+  });
+
+  it('blocks an enemy and fights it in melee', () => {
+    const game = new Game(troopLevel(), catalog);
+    game.build('a', 'camp');
+    run(game, 3);
+    place(game, [{ type: 'tribesman', distance: 230 }]);
+    const enemy = game.enemies.find((e) => e.id === 1000)!;
+    run(game, 2);
+    expect(enemy.blockedBy).toBeDefined();
+    const stoppedAt = enemy.distance;
+    run(game, 1);
+    expect(enemy.distance).toBe(stoppedAt);
+    expect(enemy.hp).toBeLessThan(ENEMIES.tribesman.hp);
+  });
+
+  it('lets soldiers fall to strong enemies and return after the respawn time', () => {
+    const game = new Game(troopLevel(), catalog);
+    game.build('a', 'camp');
+    run(game, 3);
+    place(game, [{ type: 'mammoth', distance: 240 }]);
+    const events = run(game, 8);
+    expect(events.some((e) => e.type === 'soldierDied')).toBe(true);
+    const fallen = game.soldiers.find((s) => s.respawnLeft > 0)!;
+    expect(fallen).toBeDefined();
+    run(game, towerStats(game.towerAt('a')!).troops!.respawn + 0.1);
+    expect(fallen.respawnLeft === 0 || fallen.hp < fallen.maxHp).toBe(true);
+  });
+
+  it('only accepts rally points on the path within range', () => {
+    const game = new Game(troopLevel(), catalog);
+    game.build('a', 'camp');
+    expect(game.setRally('a', { x: 360, y: 20 })).toEqual({ ok: true, point: { x: 360, y: 0 } });
+    expect(game.setRally('a', { x: 360, y: 200 })).toEqual({ ok: false, reason: 'offPath' });
+    expect(game.setRally('a', { x: 590, y: 0 })).toEqual({ ok: false, reason: 'outOfRange' });
+    game.build('b', 'slingshot');
+    expect(game.setRally('b', { x: 400, y: 0 })).toEqual({ ok: false, reason: 'notBarracks' });
+  });
+
+  it('releases blocked enemies when the barracks is sold', () => {
+    const game = new Game(troopLevel(), catalog);
+    game.build('a', 'camp');
+    run(game, 3);
+    place(game, [{ type: 'brute', distance: 240 }]);
+    run(game, 2);
+    const enemy = game.enemies.find((e) => e.id === 1000)!;
+    expect(enemy.blockedBy).toBeDefined();
+    game.sell('a');
+    expect(game.soldiers).toHaveLength(0);
+    expect(enemy.blockedBy).toBeUndefined();
+    const before = enemy.distance;
+    run(game, 0.5);
+    expect(enemy.distance).toBeGreaterThan(before);
+  });
+
+  it('adds soldiers and hit points on upgrades and applies the troop bonus', () => {
+    const game = new Game(troopLevel(), catalog, { damage: 1, bonusBaseHp: 0, bonusStartCoins: 0, troopHp: 1.5 });
+    game.build('a', 'camp');
+    const tower = game.towerAt('a')!;
+    expect(game.soldiersOf(tower)[0]!.maxHp).toBe(180);
+    game.upgrade('a');
+    game.upgrade('a');
+    expect(game.soldiersOf(tower)).toHaveLength(3);
+    expect(game.soldiersOf(tower).every((s) => s.maxHp === 390)).toBe(true);
+  });
+
+  it('does not fire projectiles from barracks', () => {
+    const game = new Game(troopLevel(), catalog);
+    game.build('a', 'camp');
+    place(game, [{ type: 'tribesman', distance: 250 }]);
+    const events = run(game, 2);
+    expect(events.some((e) => e.type === 'towerFired')).toBe(false);
+  });
+});
