@@ -12,6 +12,7 @@ import { loadGame, saveGame } from '../storage';
 import { Button } from '../ui/Button';
 import { addPanel } from '../ui/Panel';
 import { drawAbilityIcon } from '../ui/draw';
+import { addSpriteImage, findSprite } from '../ui/sprites';
 import { Particles } from '../ui/effects';
 import { BUTTON, FONT_SANS, fontPx, SIGNAL, TYPE, UI } from '../ui/theme';
 import { attachViewport } from '../ui/viewport';
@@ -140,7 +141,9 @@ export class ResearchScene extends Phaser.Scene {
     const y = 625;
     addPanel(this, GAME_WIDTH / 2, y, 1090, 110);
     this.add.circle(160, y, 40, UI.panel).setStrokeStyle(3, UI.accent);
-    drawAbilityIcon(this.add.graphics(), ability.id, 160, y);
+    const sprite = findSprite(this, PAGES[this.page]!, 'ability', ability.id);
+    if (sprite) addSpriteImage(this, sprite, 160, y);
+    else drawAbilityIcon(this.add.graphics(), ability.id, 160, y);
     const heading = this.add.text(225, y - 20, '', { fontFamily: UI.fontTitle, fontSize: fontPx('h3'), color: UI.textAccent }).setOrigin(0, 0.5);
     const details = this.add.text(225, y + 20, '', { fontFamily: FONT_SANS, fontSize: fontPx('small'), color: UI.text }).setOrigin(0, 0.5);
     this.refreshers.push(() => {

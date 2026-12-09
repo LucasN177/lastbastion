@@ -264,7 +264,7 @@ Dampf · Moderne: Beton, Tarnfarben, Stahl · Zukunft: Legierung, Energie, Licht
 Die Bastion (Basis im Level und Gebäudekarten) wechselt mit der Ära ihr Aussehen. Gebäude
 bekommen je Ära ein eigenes Bild, so wie sie schon je Ära einen eigenen Namen haben.
 
-### 7.5 Sprites (spätere Phase)
+### 7.5 Sprites
 
 - **Schnittstelle:** Die Funktionen in `src/ui/draw.ts` (`drawTower`, `drawEnemy`,
   `drawSoldier`, `drawAbilityIcon`, `drawBase`, `drawBuilding`) sind die Austauschstelle. Ein
@@ -278,6 +278,33 @@ bekommen je Ära ein eigenes Bild, so wie sie schon je Ära einen eigenen Namen 
   Laufen 4, Kampf 3. 10–12 Bilder pro Sekunde.
 - **Bis dahin** bleiben Code-Grafiken der Maßstab: Neue Inhalte werden zuerst als
   Code-Grafik nach diesen Regeln gebaut.
+
+**Umsetzung (`src/ui/sprites.ts`, `src/ui/spriteFrames.ts`).** Die Pipeline steht, Bilder fehlen
+noch. So kommt ein Atlas ins Spiel:
+
+1. `public/sprites/<era>.webp` und `public/sprites/<era>.json` (Phaser JSON-Hash, z. B. aus
+   TexturePacker) ablegen, Bildnamen nach dem Schema oben.
+2. Die Ära in `public/sprites/index.json` unter `eras` eintragen.
+
+Geladen werden alle Atlanten bis zur erreichten Ära beim Start, die nächste beim Aufstieg.
+Der Service Worker cached sie erst beim ersten Laden. Wo ein Bild fehlt, zeichnet das Spiel
+die Code-Grafik. Man kann also Bild für Bild austauschen.
+
+| Kategorie | `id` | Zustände | Anker |
+|---|---|---|---|
+| `tower` | Turm-ID, z. B. `slingshot` | `idle` | Mitte des Bauplatzes |
+| `enemy` | Gegner-ID | `walk`, `idle` (betäubt) | Unterkante = Fußpunkt (y + Radius) |
+| `soldier` | ID des Truppenturms, z. B. `camp` | `idle`, `walk`, `fight` | Unterkante = y + 10 |
+| `base` | `bastion` | `idle` | Mitte |
+| `building` | Gebäude-ID | `idle` | Mitte |
+| `ability` | Fähigkeits-ID | `idle` | Mitte |
+
+- Ein Bild wird in der Ära seines Inhalts gesucht und dann rückwärts in früheren Ären. Eine
+  spätere Ära kann so ältere Inhalte neu einkleiden (`medieval/tower/slingshot_idle_0`).
+- Fehlt ein Zustand, gilt `idle`. Einheiten werden nach rechts schauend gezeichnet und beim
+  Laufen nach links gespiegelt.
+- Noch nicht angebunden: Angriffsbilder der Türme und Sterbebilder (die Spiellogik meldet beides
+  noch nicht als Zustand).
 
 ## 8. Effekte, Bewegung und Ton
 
@@ -339,4 +366,6 @@ fehlt, fällt sie auf Georgia zurück.
 Steinzeit: Holzpfähle, Fellzelte, Strohdach. Bronzezeit: Lehmziegel, Gießofen, Leinenmarkise mit
 Amphoren. Mittelalter: Steinmauer mit Tor, Fachwerk-Schmiede, Turm mit Kegeldach, Handelshaus.
 
-Nächster Schritt: (4) Sprites nach 7.5.
+**Erledigt (Schritt 4, Grundlage):** Sprite-Pipeline nach 7.5. Sie wurde mit einem Test-Atlas im
+Browser geprüft. Es fehlen die eigentlichen Bilder je Ära sowie die Zustände Angriff und
+Sterben.

@@ -39,12 +39,14 @@ import {
   drawProjectile,
   drawRallyFlag,
   drawSoldier,
+  drawSoldierHealth,
   drawTower,
   IMPACT_COLORS,
 } from '../ui/draw';
 import { FloatingTexts, Particles } from '../ui/effects';
 import { BUTTON, css, FONT_SANS, fontPx, MIN_TOUCH, SCRIM, SIGNAL, TYPE, UI } from '../ui/theme';
 import { attachViewport, computeView, type View } from '../ui/viewport';
+import { addSpriteImage, ensureEraSprites, findSprite, SpriteLayer } from '../ui/sprites';
 import { addBlocker, CoinLabel, starsText, useEraTheme } from '../ui/widgets';
 
 const HUD_HEIGHT = 72;
@@ -80,6 +82,10 @@ export class GameScene extends Phaser.Scene {
   private units!: Phaser.GameObjects.Graphics;
   private range!: Phaser.GameObjects.Graphics;
   private towerGraphics!: Phaser.GameObjects.Graphics;
+  private towerSprites!: SpriteLayer;
+  private unitSprites!: SpriteLayer;
+  /** Last x of each unit, to face sprites the way they walk. */
+  private lastX = new Map<string, { x: number; left: boolean }>();
   private baseView!: Phaser.GameObjects.Container;
   private particles!: Particles;
   private floating!: FloatingTexts;
@@ -134,8 +140,13 @@ export class GameScene extends Phaser.Scene {
 
     this.drawMap();
     this.createSlots();
+    // Sprites sit just below the graphics, which add pips, flags and status markers on top.
+    this.towerSprites = new SpriteLayer(this, DEPTH.towers - 0.1);
+    this.unitSprites = new SpriteLayer(this, DEPTH.units - 0.1);
+    this.lastX = new Map();
     this.towerGraphics = this.add.graphics().setDepth(DEPTH.towers);
     this.units = this.add.graphics().setDepth(DEPTH.units);
+    ensureEraSprites(this, this.sim.level.era, () => this.drawTowers());
     this.range = this.add.graphics().setDepth(DEPTH.range);
     this.particles = new Particles(this, DEPTH.effects);
     this.floating = new FloatingTexts(this, DEPTH.effects);
@@ -230,9 +241,14 @@ export class GameScene extends Phaser.Scene {
 
     const end = points.at(-1)!;
     this.baseView = this.add.container(end.x + 40, end.y).setDepth(DEPTH.towers);
-    const base = this.add.graphics();
-    drawBase(base, this.sim.level.era);
-    this.baseView.add(base);
+    const sprite = findSprite(this, this.sim.level.era, 'base', 'bastion');
+    if (sprite) {
+      this.baseView.add(addSpriteImage(this, sprite, 0, 0));
+    } else {
+      const base = this.add.graphics();
+      drawBase(base, this.sim.level.era);
+      this.baseView.add(base);
+    }
   }
 
   private createSlots(): void {
@@ -342,9 +358,10 @@ export class GameScene extends Phaser.Scene {
     for (const ability of this.sim.abilities) {
       const container = this.add.container(0, 0).setDepth(DEPTH.hud);
       const bg = this.add.circle(0, 0, radius, UI.panel, 0.94);
-      const icon = this.add.graphics();
-      drawAbilityIcon(icon, ability.id, 0, 0);
-      icon.setScale(0.75);
+      const abilitySprite = findSprite(this, this.sim.level.era, 'ability', ability.id);
+      const icon = abilitySprite ? addSpriteImage(this, abilitySprite, 0, 0) : this.add.graphics();
+      if (!abilitySprite) drawAbilityIcon(icon as Phaser.GameObjects.Graphics, ability.id, 0, 0);
+      icon.setScale(icon.scale * 0.75);
       const overlay = this.add.graphics();
       const ring = this.add.graphics();
       const timer = this.add
@@ -531,8 +548,9 @@ export class GameScene extends Phaser.Scene {
       const cy = -height / 2 + cardH / 2 + row * (cardH + gap);
       const card = this.add.container(cx, cy);
       const bg = addPanel(this, 0, 0, cardW, cardH);
-      const icon = this.add.graphics();
-      drawTower(icon, id, 0, -44, 1.05);
+      const towerSprite = findSprite(this, this.sim.level.era, 'tower', id);
+      const icon = towerSprite ? addSpriteImage(this, towerSprite, 0, -44, 1.05) : this.add.graphics();
+      if (!towerSprite) drawTower(icon as Phaser.GameObjects.Graphics, id, 0, -44, 1.05);
       const name = this.add.text(0, 6, type.name, { fontFamily: FONT_SANS, fontSize: fontPx('body'), color: UI.text }).setOrigin(0.5);
       const kind = this.add
         .text(0, 34, type.troop ? 'Truppen' : DAMAGE_TYPE_NAMES[type.damageType], { fontFamily: FONT_SANS, fontSize: fontPx('small'), color: UI.textMuted })
@@ -769,19 +787,38 @@ export class GameScene extends Phaser.Scene {
 
   private drawTowers(): void {
     const g = this.towerGraphics.clear();
+    const sprites = this.towerSprites.begin();
     for (const tower of this.sim.towers) {
-      drawTower(g, tower.type.id, tower.x, tower.y);
+      const sprite = findSprite(this, this.sim.level.era, 'tower', tower.type.id);
+      if (sprite) sprites.draw(sprite, tower.x, tower.y);
+      else drawTower(g, tower.type.id, tower.x, tower.y);
       drawLevelPips(g, tower.x, tower.y + 36, tower.level, tower.type.levels.length);
       if (tower.rally) drawRallyFlag(g, tower.rally.x + 22, tower.rally.y, tower.type.troop!.color, 0.85);
     }
+    sprites.end();
+  }
+
+  /** Whether a unit faces left, from how it moved since the last frame. */
+  private facesLeft(key: string, x: number, seen: Set<string>): boolean {
+    seen.add(key);
+    const last = this.lastX.get(key);
+    const left = last ? (Math.abs(x - last.x) > 0.01 ? x < last.x : last.left) : false;
+    this.lastX.set(key, { x, left });
+    return left;
   }
 
   private drawUnits(): void {
     const g = this.units.clear();
     let boss: Enemy | undefined;
     const now = this.time.now / 1000;
+    const era = this.sim.level.era;
+    const sprites = this.unitSprites.begin();
+    const seen = new Set<string>();
     for (const enemy of this.sim.enemies) {
-      drawEnemy(g, enemy);
+      const sprite = findSprite(this, era, 'enemy', enemy.type.id, enemy.stunLeft > 0 ? 'idle' : 'walk');
+      const left = this.facesLeft(`e${enemy.id}`, enemy.x, seen);
+      if (sprite) sprites.draw(sprite, enemy.x, enemy.y + enemy.type.radius, { originY: 1, flipX: left, time: now, offset: enemy.id });
+      else drawEnemy(g, enemy);
       if (enemy.type.boss) boss = enemy;
       drawEnemyStatus(g, enemy, now);
     }
@@ -789,8 +826,19 @@ export class GameScene extends Phaser.Scene {
       if (soldier.respawnLeft > 0) continue;
       const tower = this.sim.towers.find((t) => t.id === soldier.towerId);
       if (!tower) continue;
-      drawSoldier(g, tower.type.id, soldier.x, soldier.y, tower.type.troop!.color, soldier.hp / soldier.maxHp);
+      const key = `s${soldier.id}`;
+      const moving = Math.abs((this.lastX.get(key)?.x ?? soldier.x) - soldier.x) > 0.01;
+      const left = this.facesLeft(key, soldier.x, seen);
+      const sprite = findSprite(this, era, 'soldier', tower.type.id, soldier.targetId !== undefined ? 'fight' : moving ? 'walk' : 'idle');
+      if (sprite) {
+        sprites.draw(sprite, soldier.x, soldier.y + 10, { originY: 1, flipX: left, time: now, offset: soldier.id });
+        drawSoldierHealth(g, soldier.x, soldier.y, soldier.hp / soldier.maxHp);
+      } else {
+        drawSoldier(g, tower.type.id, soldier.x, soldier.y, tower.type.troop!.color, soldier.hp / soldier.maxHp);
+      }
     }
+    sprites.end();
+    for (const key of this.lastX.keys()) if (!seen.has(key)) this.lastX.delete(key);
     for (const p of this.sim.projectiles) drawProjectile(g, TOWERS[p.towerType].projectile, p);
     if (boss) {
       // Boss health bar below the HUD.

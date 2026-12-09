@@ -19,6 +19,7 @@ import { loadGame, saveGame } from '../storage';
 import { Button } from '../ui/Button';
 import { addPanel } from '../ui/Panel';
 import { drawBuilding, drawLevelPips } from '../ui/draw';
+import { addSpriteImage, ensureEraSprites, findSprite } from '../ui/sprites';
 import { Particles } from '../ui/effects';
 import { BUTTON, FONT_SANS, fontPx, SIGNAL, TYPE, UI } from '../ui/theme';
 import { attachViewport } from '../ui/viewport';
@@ -41,6 +42,8 @@ export class BaseScene extends Phaser.Scene {
   create(): void {
     this.save = loadGame();
     useEraTheme(this, this.save.era);
+    // After advancing to an era whose atlas is not loaded yet, rebuild once it is.
+    if (ensureEraSprites(this, this.save.era, () => this.scene.restart())) return;
     this.refreshers = [];
     const title = addTitle(this, GAME_WIDTH / 2, 70, '');
     const back = new Button(this, { x: 0, y: 70, width: 150, height: BUTTON.M, label: '‹ Karte', onPress: () => this.scene.start('Levels') });
@@ -69,8 +72,9 @@ export class BaseScene extends Phaser.Scene {
     const building = BUILDINGS[id];
     const card = this.add.container(x, y);
     const bg = addPanel(this, 0, 0, CARD_W, CARD_H);
-    const icon = this.add.graphics();
-    drawBuilding(icon, id, this.save.era, 0, -CARD_H / 2 + 80);
+    const sprite = findSprite(this, this.save.era, 'building', id);
+    const icon = sprite ? addSpriteImage(this, sprite, 0, -CARD_H / 2 + 80) : this.add.graphics();
+    if (!sprite) drawBuilding(icon as Phaser.GameObjects.Graphics, id, this.save.era, 0, -CARD_H / 2 + 80);
     const pips = this.add.graphics();
     const name = this.add.text(0, -22, '', { fontFamily: UI.fontTitle, fontSize: fontPx('h3'), color: UI.text }).setOrigin(0.5);
     const current = this.add

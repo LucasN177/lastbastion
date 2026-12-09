@@ -135,10 +135,14 @@ export function drawSoldier(g: Phaser.GameObjects.Graphics, kind: TowerTypeId, x
       g.fillStyle(0x8c8c9c).fillRect(x - 5, y - 6, 10, 4);
       g.lineStyle(2, 0xe0e0e0).lineBetween(x + 7, y + 4, x + 13, y - 10);
   }
-  if (hpRatio < 1) {
-    g.fillStyle(0x000000, 0.7).fillRect(x - 11, y - r - 8, 22, 4);
-    g.fillStyle(0x64b5f6).fillRect(x - 10, y - r - 7, 20 * Math.max(0, hpRatio), 2);
-  }
+  drawSoldierHealth(g, x, y, hpRatio);
+}
+
+/** The small health bar above a wounded soldier. */
+export function drawSoldierHealth(g: Phaser.GameObjects.Graphics, x: number, y: number, hpRatio: number): void {
+  if (hpRatio >= 1) return;
+  g.fillStyle(SIGNAL.shadow, 0.7).fillRect(x - 11, y - 17, 22, 4);
+  g.fillStyle(SIGNAL.team).fillRect(x - 10, y - 16, 20 * Math.max(0, hpRatio), 2);
 }
 
 /** A small banner marking a rally point. */
