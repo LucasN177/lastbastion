@@ -411,13 +411,17 @@ export function drawEnemy(g: Phaser.GameObjects.Graphics, enemy: Enemy): void {
       g.fillStyle(color).fillCircle(x, y, r);
   }
   if (OUTLINED.has(enemy.type.id)) g.lineStyle(2, 0x000000, 0.45).strokeCircle(x, y, r);
+  drawEnemyHealth(g, enemy);
+}
 
-  if (enemy.hp < enemy.type.hp && !enemy.type.boss) {
-    const w = Math.max(24, r * 2 + 6);
-    const ratio = Math.max(0, enemy.hp / enemy.type.hp);
-    g.fillStyle(0x000000, 0.7).fillRect(x - w / 2, y - r - 12, w, 6);
-    g.fillStyle(ratio > 0.5 ? 0x81c784 : ratio > 0.25 ? 0xffd54f : 0xe57373).fillRect(x - w / 2 + 1, y - r - 11, (w - 2) * ratio, 4);
-  }
+/** The health bar above a wounded enemy (bosses use the big bar under the HUD). */
+export function drawEnemyHealth(g: Phaser.GameObjects.Graphics, enemy: Enemy, top = enemy.y - enemy.type.radius): void {
+  if (enemy.hp >= enemy.type.hp || enemy.type.boss) return;
+  const r = enemy.type.radius;
+  const w = Math.max(24, r * 2 + 6);
+  const ratio = Math.max(0, enemy.hp / enemy.type.hp);
+  g.fillStyle(0x000000, 0.7).fillRect(enemy.x - w / 2, top - 12, w, 6);
+  g.fillStyle(ratio > 0.5 ? 0x81c784 : ratio > 0.25 ? 0xffd54f : 0xe57373).fillRect(enemy.x - w / 2 + 1, top - 11, (w - 2) * ratio, 4);
 }
 
 /**

@@ -1,0 +1,853 @@
+{
+ "frames": {
+  "bronze/ability/fireArrows_idle_0": {
+   "frame": {
+    "x": 124,
+    "y": 370,
+    "w": 101,
+    "h": 94
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 7,
+    "y": 9,
+    "w": 101,
+    "h": 94
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 112
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5
+   }
+  },
+  "bronze/building/barracks_idle_0": {
+   "frame": {
+    "x": 859,
+    "y": 0,
+    "w": 245,
+    "h": 172
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 28,
+    "y": 29,
+    "w": 245,
+    "h": 172
+   },
+   "sourceSize": {
+    "w": 320,
+    "h": 220
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5818181818181818
+   }
+  },
+  "bronze/building/market_idle_0": {
+   "frame": {
+    "x": 266,
+    "y": 0,
+    "w": 246,
+    "h": 196
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 36,
+    "y": 12,
+    "w": 246,
+    "h": 196
+   },
+   "sourceSize": {
+    "w": 320,
+    "h": 220
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5818181818181818
+   }
+  },
+  "bronze/building/palisade_idle_0": {
+   "frame": {
+    "x": 0,
+    "y": 202,
+    "w": 296,
+    "h": 166
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 13,
+    "y": 48,
+    "w": 296,
+    "h": 166
+   },
+   "sourceSize": {
+    "w": 320,
+    "h": 220
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5818181818181818
+   }
+  },
+  "bronze/building/smithy_idle_0": {
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 264,
+    "h": 200
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 37,
+    "y": 20,
+    "w": 264,
+    "h": 200
+   },
+   "sourceSize": {
+    "w": 320,
+    "h": 220
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5818181818181818
+   }
+  },
+  "bronze/enemy/chariot_idle_0": {
+   "frame": {
+    "x": 227,
+    "y": 370,
+    "w": 127,
+    "h": 90
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 64,
+    "y": 91,
+    "w": 127,
+    "h": 90
+   },
+   "sourceSize": {
+    "w": 228,
+    "h": 228
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.6973684210526315
+   }
+  },
+  "bronze/enemy/chariot_walk_0": {
+   "frame": {
+    "x": 1560,
+    "y": 202,
+    "w": 123,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 64,
+    "y": 84,
+    "w": 123,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 228,
+    "h": 228
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.6973684210526315
+   }
+  },
+  "bronze/enemy/chariot_walk_1": {
+   "frame": {
+    "x": 1685,
+    "y": 202,
+    "w": 123,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 64,
+    "y": 84,
+    "w": 123,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 228,
+    "h": 228
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.6973684210526315
+   }
+  },
+  "bronze/enemy/chariot_walk_2": {
+   "frame": {
+    "x": 1810,
+    "y": 202,
+    "w": 123,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 64,
+    "y": 84,
+    "w": 123,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 228,
+    "h": 228
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.6973684210526315
+   }
+  },
+  "bronze/enemy/chariot_walk_3": {
+   "frame": {
+    "x": 0,
+    "y": 370,
+    "w": 122,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 64,
+    "y": 83,
+    "w": 122,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 228,
+    "h": 228
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.6973684210526315
+   }
+  },
+  "bronze/enemy/elephant_idle_0": {
+   "frame": {
+    "x": 298,
+    "y": 202,
+    "w": 166,
+    "h": 151
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 140,
+    "y": 183,
+    "w": 166,
+    "h": 151
+   },
+   "sourceSize": {
+    "w": 408,
+    "h": 408
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.6985294117647058
+   }
+  },
+  "bronze/enemy/elephant_walk_0": {
+   "frame": {
+    "x": 1106,
+    "y": 0,
+    "w": 166,
+    "h": 171
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 143,
+    "y": 161,
+    "w": 166,
+    "h": 171
+   },
+   "sourceSize": {
+    "w": 408,
+    "h": 408
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.6985294117647058
+   }
+  },
+  "bronze/enemy/elephant_walk_1": {
+   "frame": {
+    "x": 1445,
+    "y": 0,
+    "w": 165,
+    "h": 170
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 144,
+    "y": 167,
+    "w": 165,
+    "h": 170
+   },
+   "sourceSize": {
+    "w": 408,
+    "h": 408
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.6985294117647058
+   }
+  },
+  "bronze/enemy/elephant_walk_2": {
+   "frame": {
+    "x": 1612,
+    "y": 0,
+    "w": 167,
+    "h": 170
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 144,
+    "y": 167,
+    "w": 167,
+    "h": 170
+   },
+   "sourceSize": {
+    "w": 408,
+    "h": 408
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.6985294117647058
+   }
+  },
+  "bronze/enemy/elephant_walk_3": {
+   "frame": {
+    "x": 687,
+    "y": 0,
+    "w": 170,
+    "h": 174
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 143,
+    "y": 158,
+    "w": 170,
+    "h": 174
+   },
+   "sourceSize": {
+    "w": 408,
+    "h": 408
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.6985294117647058
+   }
+  },
+  "bronze/enemy/elephant_walk_4": {
+   "frame": {
+    "x": 514,
+    "y": 0,
+    "w": 171,
+    "h": 175
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 142,
+    "y": 154,
+    "w": 171,
+    "h": 175
+   },
+   "sourceSize": {
+    "w": 408,
+    "h": 408
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.6985294117647058
+   }
+  },
+  "bronze/enemy/elephant_walk_5": {
+   "frame": {
+    "x": 1274,
+    "y": 0,
+    "w": 169,
+    "h": 171
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 142,
+    "y": 157,
+    "w": 169,
+    "h": 171
+   },
+   "sourceSize": {
+    "w": 408,
+    "h": 408
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.6985294117647058
+   }
+  },
+  "bronze/enemy/warrior_idle_0": {
+   "frame": {
+    "x": 1468,
+    "y": 202,
+    "w": 90,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 68,
+    "y": 44,
+    "w": 90,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 180,
+    "h": 180
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.6944444444444444
+   }
+  },
+  "bronze/enemy/warrior_walk_0": {
+   "frame": {
+    "x": 1078,
+    "y": 202,
+    "w": 93,
+    "h": 113
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 71,
+    "y": 49,
+    "w": 93,
+    "h": 113
+   },
+   "sourceSize": {
+    "w": 180,
+    "h": 180
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.6944444444444444
+   }
+  },
+  "bronze/enemy/warrior_walk_1": {
+   "frame": {
+    "x": 1173,
+    "y": 202,
+    "w": 98,
+    "h": 113
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 65,
+    "y": 49,
+    "w": 98,
+    "h": 113
+   },
+   "sourceSize": {
+    "w": 180,
+    "h": 180
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.6944444444444444
+   }
+  },
+  "bronze/enemy/warrior_walk_2": {
+   "frame": {
+    "x": 1273,
+    "y": 202,
+    "w": 98,
+    "h": 113
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 65,
+    "y": 49,
+    "w": 98,
+    "h": 113
+   },
+   "sourceSize": {
+    "w": 180,
+    "h": 180
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.6944444444444444
+   }
+  },
+  "bronze/enemy/warrior_walk_3": {
+   "frame": {
+    "x": 1373,
+    "y": 202,
+    "w": 93,
+    "h": 113
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 71,
+    "y": 49,
+    "w": 93,
+    "h": 113
+   },
+   "sourceSize": {
+    "w": 180,
+    "h": 180
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.6944444444444444
+   }
+  },
+  "bronze/enemy/warrior_walk_4": {
+   "frame": {
+    "x": 882,
+    "y": 202,
+    "w": 96,
+    "h": 114
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 70,
+    "y": 48,
+    "w": 96,
+    "h": 114
+   },
+   "sourceSize": {
+    "w": 180,
+    "h": 180
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.6944444444444444
+   }
+  },
+  "bronze/enemy/warrior_walk_5": {
+   "frame": {
+    "x": 980,
+    "y": 202,
+    "w": 96,
+    "h": 114
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 70,
+    "y": 48,
+    "w": 96,
+    "h": 114
+   },
+   "sourceSize": {
+    "w": 180,
+    "h": 180
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.6944444444444444
+   }
+  },
+  "bronze/soldier/spearmen_fight_0": {
+   "frame": {
+    "x": 638,
+    "y": 370,
+    "w": 78,
+    "h": 59
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 18,
+    "y": 41,
+    "w": 78,
+    "h": 59
+   },
+   "sourceSize": {
+    "w": 120,
+    "h": 120
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.7
+   }
+  },
+  "bronze/soldier/spearmen_fight_1": {
+   "frame": {
+    "x": 718,
+    "y": 370,
+    "w": 79,
+    "h": 59
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 31,
+    "y": 41,
+    "w": 79,
+    "h": 59
+   },
+   "sourceSize": {
+    "w": 120,
+    "h": 120
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.7
+   }
+  },
+  "bronze/soldier/spearmen_fight_2": {
+   "frame": {
+    "x": 799,
+    "y": 370,
+    "w": 78,
+    "h": 59
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 27,
+    "y": 41,
+    "w": 78,
+    "h": 59
+   },
+   "sourceSize": {
+    "w": 120,
+    "h": 120
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.7
+   }
+  },
+  "bronze/soldier/spearmen_idle_0": {
+   "frame": {
+    "x": 567,
+    "y": 370,
+    "w": 69,
+    "h": 73
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 44,
+    "y": 34,
+    "w": 69,
+    "h": 73
+   },
+   "sourceSize": {
+    "w": 120,
+    "h": 120
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.7
+   }
+  },
+  "bronze/soldier/spearmen_walk_0": {
+   "frame": {
+    "x": 463,
+    "y": 370,
+    "w": 50,
+    "h": 74
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 44,
+    "y": 33,
+    "w": 50,
+    "h": 74
+   },
+   "sourceSize": {
+    "w": 120,
+    "h": 120
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.7
+   }
+  },
+  "bronze/soldier/spearmen_walk_1": {
+   "frame": {
+    "x": 356,
+    "y": 370,
+    "w": 52,
+    "h": 76
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 44,
+    "y": 31,
+    "w": 52,
+    "h": 76
+   },
+   "sourceSize": {
+    "w": 120,
+    "h": 120
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.7
+   }
+  },
+  "bronze/soldier/spearmen_walk_2": {
+   "frame": {
+    "x": 515,
+    "y": 370,
+    "w": 50,
+    "h": 74
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 44,
+    "y": 33,
+    "w": 50,
+    "h": 74
+   },
+   "sourceSize": {
+    "w": 120,
+    "h": 120
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.7
+   }
+  },
+  "bronze/soldier/spearmen_walk_3": {
+   "frame": {
+    "x": 410,
+    "y": 370,
+    "w": 51,
+    "h": 75
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 44,
+    "y": 32,
+    "w": 51,
+    "h": 75
+   },
+   "sourceSize": {
+    "w": 120,
+    "h": 120
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.7
+   }
+  },
+  "bronze/tower/archer_idle_0": {
+   "frame": {
+    "x": 466,
+    "y": 202,
+    "w": 129,
+    "h": 138
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 38,
+    "y": 20,
+    "w": 129,
+    "h": 138
+   },
+   "sourceSize": {
+    "w": 176,
+    "h": 192
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.6041666666666666
+   }
+  },
+  "bronze/tower/catapult_idle_0": {
+   "frame": {
+    "x": 736,
+    "y": 202,
+    "w": 144,
+    "h": 126
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 25,
+    "y": 34,
+    "w": 144,
+    "h": 126
+   },
+   "sourceSize": {
+    "w": 176,
+    "h": 192
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.6041666666666666
+   }
+  },
+  "bronze/tower/spearmen_idle_0": {
+   "frame": {
+    "x": 597,
+    "y": 202,
+    "w": 137,
+    "h": 137
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 26,
+    "y": 21,
+    "w": 137,
+    "h": 137
+   },
+   "sourceSize": {
+    "w": 176,
+    "h": 192
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.6041666666666666
+   }
+  }
+ },
+ "meta": {
+  "image": "bronze.webp",
+  "format": "RGBA8888",
+  "size": {
+   "w": 2048,
+   "h": 466
+  },
+  "scale": "1"
+ }
+}

@@ -72,7 +72,10 @@ export class BaseScene extends Phaser.Scene {
     const building = BUILDINGS[id];
     const card = this.add.container(x, y);
     const bg = addPanel(this, 0, 0, CARD_W, CARD_H);
-    const sprite = findSprite(this, this.save.era, 'building', id);
+    // Buildings change their look every era and draw.ts has pictures for later eras than the atlases:
+    // only a sprite of the shown era itself replaces the code drawing.
+    const found = findSprite(this, this.save.era, 'building', id);
+    const sprite = found?.era === this.save.era ? found : undefined;
     const icon = sprite ? addSpriteImage(this, sprite, 0, -CARD_H / 2 + 80) : this.add.graphics();
     if (!sprite) drawBuilding(icon as Phaser.GameObjects.Graphics, id, this.save.era, 0, -CARD_H / 2 + 80);
     const pips = this.add.graphics();

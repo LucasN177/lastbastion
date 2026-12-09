@@ -41,6 +41,7 @@ import {
   drawAbilityIcon,
   drawBase,
   drawEnemy,
+  drawEnemyHealth,
   drawEnemyStatus,
   drawLevelPips,
   drawPortcullis,
@@ -932,8 +933,11 @@ export class GameScene extends Phaser.Scene {
     for (const enemy of this.sim.enemies) {
       const sprite = findSprite(this, era, 'enemy', enemy.type.id, enemy.stunLeft > 0 ? 'idle' : 'walk');
       const left = this.facesLeft(enemy.id * 2, enemy.x, seen);
-      if (sprite) sprites.draw(sprite, enemy.x, enemy.y + enemy.type.radius, { originY: 1, flipX: left, time: now, offset: enemy.id });
-      else drawEnemy(g, enemy);
+      if (sprite) {
+        sprites.draw(sprite, enemy.x, enemy.y + enemy.type.radius, { originY: 1, flipX: left, time: now, offset: enemy.id });
+        // ponytail: sprites stand about 2.5 radii tall; read the frame bounds if one sticks out.
+        drawEnemyHealth(g, enemy, enemy.y - enemy.type.radius * 1.5);
+      } else drawEnemy(g, enemy);
       if (enemy.type.boss) boss = enemy;
       drawEnemyStatus(g, enemy, now);
     }

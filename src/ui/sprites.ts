@@ -61,7 +61,7 @@ export function addSpriteImage(scene: Phaser.Scene, sprite: ResolvedSprite, x: n
 }
 
 export interface SpriteDrawOptions {
-  /** 0.5 centres the sprite on (x, y); 1 puts its bottom edge there (foot point). */
+  /** Without a frame pivot: 0.5 centres the sprite on (x, y); 1 puts its bottom edge there (foot point). */
   originY?: number;
   flipX?: boolean;
   /** Seconds, for the animation frame. */
@@ -96,9 +96,10 @@ export class SpriteLayer {
       this.pool.push(image);
     }
     this.used++;
+    image.setTexture(atlasKey(sprite.era), frameAt(sprite, options.time ?? 0, options.offset ?? 0));
+    // Frames packed with a pivot (art/common/pack_atlas.py) carry their own anchor.
+    if (!image.frame.customPivot) image.setOrigin(0.5, options.originY ?? 0.5);
     image
-      .setTexture(atlasKey(sprite.era), frameAt(sprite, options.time ?? 0, options.offset ?? 0))
-      .setOrigin(0.5, options.originY ?? 0.5)
       .setPosition(x, y)
       .setFlipX(options.flipX ?? false)
       .setAlpha(options.alpha ?? 1)
