@@ -226,10 +226,13 @@ Erledigt:
 - Statistik (Gegner, Bosse, Wellen, Level, Türme, Fähigkeiten, Spielzeit). Sie bleibt beim
   Zurücksetzen erhalten.
 - Sprite-Pipeline mit Atlanten je Ära, Ladebalken beim Start
+- Tutorial-Level „Übungsplatz“ (3 Wellen, eigene Karte, `src/config/tutorial.ts`). Schritte führen
+  durch Bauen, Welle starten, Verbessern, Fähigkeit und Tempo, ein pulsierender Ring zeigt das Ziel.
+  Wer vorgreift, überspringt Schritte (`TutorialProgress`). Neue Spieler landen über „Spielen“
+  direkt darin, in den Einstellungen lässt es sich wiederholen. Keine Belohnung, kein Spielstand.
 
 Offen:
 - Echte Grafik (Bilder für die Atlanten), Tests auf mehreren Geräten
-- Tutorial-Level (bisher Hinweise im ersten Level)
 - Endlos-Modus als Langzeitziel
 - Performance: Objekt-Pools für Projektile/Gegner
 

@@ -56,3 +56,22 @@ export function clearRun(): void {
     // Nothing to clear.
   }
 }
+
+const TUTORIAL_KEY = 'lastbastion.tutorial';
+
+/** Whether the player has finished the tutorial once. */
+export function isTutorialDone(): boolean {
+  try {
+    return localStorage.getItem(TUTORIAL_KEY) === 'done';
+  } catch {
+    return false;
+  }
+}
+
+export function markTutorialDone(): void {
+  try {
+    localStorage.setItem(TUTORIAL_KEY, 'done');
+  } catch {
+    // Then the tutorial is offered again next time; harmless.
+  }
+}

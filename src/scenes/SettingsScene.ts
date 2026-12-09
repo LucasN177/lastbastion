@@ -57,8 +57,17 @@ export class SettingsScene extends Phaser.Scene {
       });
     });
     this.add
-      .text(330, 616, 'Reduzierte Effekte schonen den Akku', { fontFamily: FONT_SANS, fontSize: fontPx('small'), color: UI.textMuted })
+      .text(330, 576, 'Reduzierte Effekte schonen den Akku', { fontFamily: FONT_SANS, fontSize: fontPx('small'), color: UI.textMuted })
       .setOrigin(0.5);
+    new Button(this, {
+      x: 330,
+      y: 640,
+      width: 440,
+      height: BUTTON.M,
+      label: 'Tutorial spielen',
+      fontSize: TYPE.body,
+      onPress: () => this.scene.start('Game', { tutorial: true }),
+    });
 
     this.createStats(890, 330);
     this.createReset(890, 616);

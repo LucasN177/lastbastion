@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { ERAS } from '../config/eras';
 import { GAME_HEIGHT, GAME_WIDTH } from '../config/game';
 import { LEVELS } from '../config/levels';
-import { loadGame, loadRun } from '../storage';
+import { isTutorialDone, loadGame, loadRun } from '../storage';
 import { Button } from '../ui/Button';
 import { BUTTON, css, FONT_SANS, fontPx, TYPE, UI } from '../ui/theme';
 import { attachViewport } from '../ui/viewport';
@@ -67,7 +67,9 @@ export class MenuScene extends Phaser.Scene {
       fontSize: hasRun ? TYPE.body : TYPE.h2,
       onPress: () => {
         enterImmersiveMode();
-        this.scene.start('Levels');
+        // New players start with the tutorial; it can be replayed from the settings.
+        if (Object.keys(save.levels).length === 0 && !isTutorialDone()) this.scene.start('Game', { tutorial: true });
+        else this.scene.start('Levels');
       },
     });
 
