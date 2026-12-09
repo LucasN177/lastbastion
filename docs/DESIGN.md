@@ -225,7 +225,9 @@ oder die Basis.
 
 ### 7.1 Perspektive und Aufbau
 
-- **Karte:** Draufsicht. Boden flächig mit wenigen Tupfen, Wege mit dunklerer Kante.
+- **Karte:** Draufsicht. Boden flächig mit wenigen Tupfen, Wege mit dunklerer Kante. Was flach auf
+  dem Boden liegt (Boden, Weg), wird von oben gezeigt; was auf der Karte steht (Bauplätze, Büsche,
+  Steine, Sammelpunkt-Fahne), in derselben Schrägsicht wie Türme und Einheiten.
 - **Türme, Gebäude, Einheiten:** leichte Schrägsicht von vorn (etwa 3/4), damit Silhouetten
   erkennbar sind. Einheiten schauen nach links oder rechts (gespiegelt), nicht in 8 Richtungen.
 - **Licht** kommt von links oben; Schatten fallen nach rechts unten, weich, 25 % Schwarz.
@@ -269,8 +271,9 @@ bekommen je Ära ein eigenes Bild, so wie sie schon je Ära einen eigenen Namen 
 ### 7.5 Sprites
 
 - **Schnittstelle:** Die Funktionen in `src/ui/draw.ts` (`drawTower`, `drawEnemy`,
-  `drawSoldier`, `drawAbilityIcon`, `drawBase`, `drawBuilding`) sind die Austauschstelle. Ein
-  Sprite ersetzt genau eine Funktion, mit demselben Anker und derselben Größe.
+  `drawSoldier`, `drawAbilityIcon`, `drawBase`, `drawBuilding`, `drawRallyFlag`) und die
+  Code-Grafik für Karte, Bauplätze, Coin, Herz und Sterne sind die Austauschstelle. Ein Sprite
+  ersetzt genau eine Zeichnung, mit demselben Anker und derselben Größe.
 - **Auflösung:** in doppelter Spielpixel-Größe zeichnen (Turm 128 × 128 für 64 × 64), damit es
   auf hochauflösenden Displays scharf bleibt.
 - **Format:** WebP mit Alpha in einem Texture-Atlas **pro Ära**. Er wird erst geladen, wenn die
@@ -306,6 +309,8 @@ die Code-Grafik. Man kann also Bild für Bild austauschen.
 | `base` | `bastion` | `idle` | Mitte |
 | `building` | Gebäude-ID | `idle` | Mitte |
 | `ability` | Fähigkeits-ID | `idle` | Mitte |
+| `map` | `ground`, `laneH`, `laneV`, `cornerNE/NW/SE/SW`, `slot`, `decoSmall`, `decoLarge` | `idle` | siehe unten |
+| `icon` | `coin`, `heart`, `star`, `starEmpty`, `blunt`, `pierce`, `fire`, `troops`, `rally` | `idle` | Mitte; `rally` Fußpunkt |
 
 - Ein Bild wird in der Ära seines Inhalts gesucht und dann rückwärts in früheren Ären. Eine
   spätere Ära kann so ältere Inhalte neu einkleiden (`medieval/tower/slingshot_idle_0`).
@@ -315,6 +320,30 @@ die Code-Grafik. Man kann also Bild für Bild austauschen.
   Laufen nach links gespiegelt.
 - Noch nicht angebunden: Angriffsbilder der Türme und Sterbebilder (die Spiellogik meldet beides
   noch nicht als Zustand).
+- **Symbole** (`icon`) tragen Signalfarben und sehen in jeder Ära gleich aus. Sie liegen nur im
+  Atlas der Steinzeit, der immer geladen ist (`findIcon`). Gebaut in Anzeigegröße: Coin 26 px
+  (bei `h3`, andere Schriftgrößen skalieren), Herz 30, Sterne 32, Schadensarten 22.
+
+**Karte (`map`).** Boden und Weg werden von oben gerendert (gleiche Sonne, Schatten nach rechts
+unten), Bauplätze und Deko in der Schrägsicht. `src/ui/mapLayout.ts` legt fest, wohin welches Teil
+kommt; `GameScene` zeichnet es.
+
+- `ground`: eine Kachel 256 × 256, deckend und nahtlos, wird ab Weltpunkt (0, 0) wiederholt. Ihr
+  Mittelwert trifft `EraTheme.grass`, damit der Kontrast zu den Einheiten bleibt.
+- Weg: alle Wege laufen waagrecht und senkrecht. Das Band ist 72 px breit: Rand 6 · Kante 6 ·
+  Lauffläche 48 · Kante 6 · Rand 6 (Lauffläche ≈ `path`, Kante ≈ `pathEdge`, der Rand liegt mit
+  Alpha auf dem Boden). `laneH` (64 × 72) und `laneV` (72 × 64) wiederholen sich alle 64 px ab
+  Weltpunkt 0 und laufen von Wegpunkt zu Wegpunkt. An jeder Kurve liegt darüber eine Ecke 72 × 72,
+  benannt nach ihren offenen Seiten (`cornerSW`: Weg kommt von Westen, geht nach Süden). Ein
+  schräges Wegstück lässt das Spiel für den ganzen Weg auf die Code-Grafik zurückfallen.
+- `slot`: Sockel je Ära, höchstens 64 px breit, Anker = Mitte des Bauplatzes. Der Turm steht darauf.
+  Maus darüber hebt ihn leicht an (Skalierung 1,08), der weiße Auswahlring kommt aus dem Code.
+- `decoSmall` (Grasbüschel, Blumen, Kiesel, ≤ 20 px) und `decoLarge` (Busch, Fels, Ära-Requisite,
+  ≤ 44 px): mehrere Varianten als Bilder eines Objekts, Fußpunkt als Anker. Fest gestreut je Level,
+  kleine mindestens 44 px vom Weg und 40 px von Bauplätzen, große 80 und 64 px. Ruhiger und
+  blasser als Einheiten, ohne Signalfarben.
+- Fehlt ein Teil im Atlas, zeichnet das Spiel dafür die Code-Grafik (Boden mit Tupfen, Weg als
+  Linie, Bauplatz als Ring). Kommt ein Atlas erst während des Levels an, wird die Karte neu gezeichnet.
 
 ## 8. Effekte, Bewegung und Ton
 
@@ -358,6 +387,8 @@ Stand: Meilenstein M6. Diese Punkte gleichen Code und Dokument an.
 | Thema | Heute | Ziel |
 |---|---|---|
 | UI-Theme | Steinzeit bis Industrialisierung; spätere Ären erben die Industrialisierung | Theme je Ära (3.3) |
+| Sprites ab Schwarzpulver | nur Karte, Bauplätze und Fähigkeits-Symbol; Türme, Gegner, Soldaten, Gebäude sind Code-Grafik | Sprites je Ära |
+| Vorschau in der Levelauswahl | Code-Grafik (Fläche und Linie) | darf so bleiben, sie ist nur ein Schema |
 | Gebäudebilder | Steinzeit bis Industrialisierung (2D); die 3D-Bastion nutzt ab Mittelalter dessen Modell | Bild je Ära |
 | Karten späterer Ären | eigenes Theme bis Industrialisierung, danach Platzhalter `GREEN` | eigenes `EraTheme` |
 | Titelschrift | Systemschriften je Ära (Georgia, Palatino, Constantia) | eigene WOFF2-Schrift je Ära |
@@ -395,3 +426,11 @@ gerendert wird (`src/ui/bastion3d.ts`, Modelle aus `art/bastion/`, je Ära eine 
 bei Treffern, raucht unter 60 % und brennt unter 30 % Leben. Sie ist mit ca. 150 × 130 Spielpixeln
 größer als 7.2 vorsieht, ihr Tor sitzt am Wegende. Licht, Schatten und `team`-Blau folgen 7.1 und 7.3.
 Bis three.js und das Modell geladen sind (oder ohne WebGL) zeichnet das Spiel weiter `drawBase`.
+
+**Erledigt (Schritt 6): Karte und UI-Symbole.** Boden, Weg mit Kurven, Bauplatz-Sockel und Deko je
+Ära (Steinzeit bis Industrialisierung), dazu Coin, Herz, Sterne, Symbole der Schadensarten im
+Baumenü, die Sammelpunkt-Fahne und die Fähigkeits-Symbole Pulverfass und Schrapnell. Alles aus
+demselben Rig wie Schritt 5. Die Fahne ist jetzt `team`-Blau wie in 3.2 (vorher die Farbe der
+Truppe). Noch Code-Grafik: Stufen-Punkte, Status-Symbole über Gegnern, Bossbalken, Reichweiten
+und die Knöpfe mit Text. Die Atlanten wachsen dadurch auf 190–245 KB (Steinzeit bis Mittelalter)
+und 50 KB (Schwarzpulver, Industrialisierung, bisher nur Karte und Fähigkeit), alle 2048 px breit.

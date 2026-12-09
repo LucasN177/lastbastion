@@ -1,5 +1,5 @@
 """Map preview: one real level per era composed from the rendered map sprites, at game size (1x), the way
-GameScene lays them out (src/ui/mapArt.ts): ground tiled from (0, 0), lane strips and corners, decorations,
+GameScene lays them out (src/ui/mapLayout.ts): ground tiled from (0, 0), lane strips and corners, decorations,
 slot plinths and, where rendered, a few towers and enemies. Missing pieces fall back to flat colours.
 
 Run from the repo root after rendering: uv run --with pillow python art/common/map_preview.py [era ...]

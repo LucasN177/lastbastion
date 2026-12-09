@@ -2,6 +2,8 @@
   "eras": [
     "stone",
     "bronze",
-    "medieval"
+    "medieval",
+    "gunpowder",
+    "industrial"
   ]
 }

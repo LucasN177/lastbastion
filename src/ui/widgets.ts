@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { music } from '../audio/music';
 import type { EraId } from '../config/eras';
 import type { Stars } from '../core/campaign';
+import { addSpriteImage, findIcon } from './sprites';
 import { applyUiTheme, FONT_SANS, SCRIM, SIGNAL, themeForEra, TYPE, UI } from './theme';
 
 /**
@@ -21,7 +22,9 @@ export class CoinLabel extends Phaser.GameObjects.Container {
   constructor(scene: Phaser.Scene, x: number, y: number, fontSize: number = TYPE.h3) {
     super(scene, x, y);
     const r = fontSize * 0.47;
-    const icon = scene.add.circle(0, 0, r, SIGNAL.coin).setStrokeStyle(3, SIGNAL.coinEdge);
+    // The coin sprite is made for TYPE.h3 (26 px); other sizes scale it.
+    const sprite = findIcon(scene, 'coin');
+    const icon = sprite ? addSpriteImage(scene, sprite, 0, 0, fontSize / TYPE.h3) : scene.add.circle(0, 0, r, SIGNAL.coin).setStrokeStyle(3, SIGNAL.coinEdge);
     this.label = scene.add
       .text(r + 10, 0, '', { fontFamily: FONT_SANS, fontSize: `${fontSize}px`, color: UI.text })
       .setOrigin(0, 0.5);
@@ -41,6 +44,16 @@ export class CoinLabel extends Phaser.GameObjects.Container {
 
 export function starsText(stars: Stars): string {
   return '★'.repeat(stars) + '☆'.repeat(3 - stars);
+}
+
+/** Three stars, the first `stars` earned, centred on (x, y); text stars until the icons are loaded. */
+export function addStars(scene: Phaser.Scene, x: number, y: number, stars: Stars): Phaser.GameObjects.GameObject[] {
+  const full = findIcon(scene, 'star');
+  const empty = findIcon(scene, 'starEmpty');
+  if (!full || !empty) {
+    return [scene.add.text(x, y, starsText(stars), { fontFamily: FONT_SANS, fontSize: `${TYPE.h2}px`, color: UI.textAccent }).setOrigin(0.5)];
+  }
+  return [0, 1, 2].map((i) => addSpriteImage(scene, i < stars ? full : empty, x + (i - 1) * 40, y));
 }
 
 export function addTitle(scene: Phaser.Scene, x: number, y: number, text: string, size: number = TYPE.h1): Phaser.GameObjects.Text {

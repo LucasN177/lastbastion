@@ -5,7 +5,7 @@ import { ERAS, eraIndex, type EraId } from '../config/eras';
  * be tested in node; src/ui/sprites.ts connects it to loaded textures.
  */
 
-export type SpriteCategory = 'tower' | 'enemy' | 'soldier' | 'ability' | 'base' | 'building';
+export type SpriteCategory = 'tower' | 'enemy' | 'soldier' | 'ability' | 'base' | 'building' | 'map' | 'icon';
 export type SpriteState = 'idle' | 'walk' | 'attack' | 'fight' | 'die';
 
 /** Animation speed of all sprites, frames per second. */

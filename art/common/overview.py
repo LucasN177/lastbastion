@@ -11,7 +11,7 @@ root = Path(sys.argv[1]); src = root / "art" / "sprites"; out = root / "art" / "
 GRASS = {"stone": (0x4A, 0x6B, 0x3A), "bronze": (0x7D, 0x7A, 0x45), "medieval": (0x41, 0x69, 0x3A),
          "gunpowder": (0x56, 0x71, 0x3F), "industrial": (0x5D, 0x66, 0x50)}
 ORDER = list(GRASS)
-for cat in ["tower", "enemy", "soldier", "building", "ability", "icon", "map"]:
+for cat in ["tower", "enemy", "soldier", "building", "ability", "icon"]:
     rows = []
     for era in ORDER:
         d = src / era / cat

@@ -162,6 +162,13 @@ def prism(bm, w, d, h, m=Matrix()):
         bm.faces.new((vs[i], vs[j], vs[3 + j], vs[3 + i]))
 
 
+def screen_axes(elevation=ELEVATION):
+    """Screen right, screen up and toward-the-camera as world vectors, for models built facing the camera
+    (icons). Use the elevation you render with: (0, cos, sin) as "up" is only right at 45 degrees."""
+    el = math.radians(elevation)
+    return Vector((1, 0, 0)), Vector((0, math.sin(el), math.cos(el))), Vector((0, -math.cos(el), math.sin(el)))
+
+
 def part(name, material, build, parent=None, loc=(0, 0, 0), rot=(0, 0, 0)):
     """One object from a bmesh build function. Pivot at `loc` (pose it later via .location/.rotation_euler);
     build() works in the part's local space. Returns the object."""
