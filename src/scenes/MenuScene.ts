@@ -1,8 +1,11 @@
 import Phaser from 'phaser';
 import { ERAS } from '../config/eras';
 import { GAME_HEIGHT, GAME_WIDTH } from '../config/game';
+import { loadGame } from '../storage';
 import { Button } from '../ui/Button';
 import { COLORS, FONT_SANS, FONT_SERIF } from '../ui/theme';
+import { attachViewport } from '../ui/viewport';
+import { enterImmersiveMode } from '../ui/widgets';
 
 export class MenuScene extends Phaser.Scene {
   constructor() {
@@ -11,6 +14,7 @@ export class MenuScene extends Phaser.Scene {
 
   create(): void {
     const cx = GAME_WIDTH / 2;
+    const save = loadGame();
 
     this.add
       .text(cx, GAME_HEIGHT * 0.24, 'LAST BASTION', { fontFamily: FONT_SERIF, fontSize: '80px', color: '#c8a165' })
@@ -36,36 +40,26 @@ export class MenuScene extends Phaser.Scene {
       y: GAME_HEIGHT * 0.58,
       width: 300,
       height: 84,
-      label: 'Spielen',
+      label: Object.keys(save.levels).length > 0 ? 'Weiterspielen' : 'Spielen',
       fontSize: 36,
       onPress: () => {
-        enterImmersiveMode(this);
-        this.scene.start('Game');
+        enterImmersiveMode();
+        this.scene.start('Levels');
       },
     });
 
     const spacing = 160;
     const startX = cx - ((ERAS.length - 1) * spacing) / 2;
+    const current = ERAS.findIndex((era) => era.id === save.era);
     ERAS.forEach((era, i) => {
       const x = startX + i * spacing;
       const y = GAME_HEIGHT * 0.78;
-      this.add.rectangle(x, y, 130, 8, era.color).setAlpha(i === 0 ? 1 : 0.35);
+      this.add.rectangle(x, y, 130, 8, era.color).setAlpha(i <= current ? 1 : 0.35);
       this.add
-        .text(x, y + 20, era.name, { fontFamily: FONT_SANS, fontSize: '18px', color: i === 0 ? COLORS.text : COLORS.textMuted })
+        .text(x, y + 20, era.name, { fontFamily: FONT_SANS, fontSize: '18px', color: i === current ? COLORS.text : COLORS.textMuted })
         .setOrigin(0.5, 0);
     });
-  }
-}
 
-/**
- * On touch devices, go fullscreen and lock landscape where the browser allows it.
- * Must run inside a user gesture. Installed PWAs are already fullscreen.
- */
-function enterImmersiveMode(scene: Phaser.Scene): void {
-  const isTouch = window.matchMedia('(pointer: coarse)').matches;
-  const standalone = window.matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches;
-  if (!isTouch || standalone || scene.scale.isFullscreen || !scene.scale.fullscreen.available) return;
-  scene.scale.startFullscreen();
-  const orientation = screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> };
-  orientation.lock?.('landscape').catch(() => undefined);
+    attachViewport(this, () => undefined);
+  }
 }

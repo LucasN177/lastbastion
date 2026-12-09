@@ -1,25 +1,30 @@
 import Phaser from 'phaser';
-import { GAME_HEIGHT, GAME_WIDTH } from './config/game';
+import { BaseScene } from './scenes/BaseScene';
 import { BootScene } from './scenes/BootScene';
 import { GameScene } from './scenes/GameScene';
+import { LevelSelectScene } from './scenes/LevelSelectScene';
 import { MenuScene } from './scenes/MenuScene';
 import { registerPwa } from './pwa';
 import { sfx } from './audio/sfx';
+import { installViewport } from './ui/viewport';
+
+const parent = document.getElementById('game')!;
 
 const game = new Phaser.Game({
   type: Phaser.AUTO,
-  parent: 'game',
-  width: GAME_WIDTH,
-  height: GAME_HEIGHT,
+  parent,
+  // The real size is set by installViewport: canvas pixels match the device, the world is scaled by the camera.
+  width: parent.clientWidth || 1280,
+  height: parent.clientHeight || 720,
   backgroundColor: '#14110f',
   scale: {
-    mode: Phaser.Scale.FIT,
-    autoCenter: Phaser.Scale.CENTER_BOTH,
+    mode: Phaser.Scale.NONE,
   },
   input: { activePointers: 2 },
-  scene: [BootScene, MenuScene, GameScene],
+  scene: [BootScene, MenuScene, LevelSelectScene, BaseScene, GameScene],
 });
 
+installViewport(game, parent);
 registerPwa();
 
 // Browsers only allow audio after a user gesture; resume it on every tap (iOS may suspend it again).

@@ -153,13 +153,19 @@ Jeder Meilenstein endet mit einer spielbaren, auf GitHub Pages deployten Version
 - Tests: Ausbau, Verkauf, Resistenzen, Flächenschaden, alle vier Zielprioritäten; Balancing-Test
   prüft, dass sechs Türme ohne Ausbau verlieren und ein gemischter Ausbau gewinnt
 
-### M3 – Kampagne, Basis-Ausbau und Speicherstand
-- Level-Auswahl mit mehreren Karten, Sterne-Bewertung (Basis-HP am Ende)
-- Meta-Währung: Coins aus Leveln fließen in die **Basis**
-- Basis-Bildschirm: Gebäude ausbauen (z. B. Mauer = mehr Basis-HP, Schmiede = Turmschaden,
-  Markt = mehr Coins, Kaserne = Truppen)
-- Speicherstand in `localStorage` mit Versionsnummer und Migration
-- Tests: Ökonomie, Freischaltungen, Speichern/Laden
+### M3 – Kampagne, Basis-Ausbau und Speicherstand ✅
+- Scharfes, randloses Rendering: Leinwand in echter Gerätepixel-Auflösung, die Kamera skaliert
+  die 1280×720-Spielfläche; breitere oder höhere Bildschirme sehen mehr Landschaft statt
+  schwarzer Balken, das HUD hängt an den sichtbaren Rändern (`src/ui/viewport.ts`)
+- Levelauswahl „Steinzeit“ mit drei Karten (Das Tal, Am Fluss, Die Höhlen), Freischaltung
+  nacheinander, Sterne nach verbleibenden Basis-Leben (≥ 90 % ★★★, ≥ 50 % ★★, sonst ★)
+- Kampagnen-Coins: erster Sieg zahlt die Level-Belohnung × Sterne-Faktor (100/125/150 %),
+  Wiederholungen 30 % plus Sterne-Verbesserung, Niederlagen 5 Coins pro überstandener Welle
+- Bastion: Palisade (+Basis-Leben), Werkstatt (+Turmschaden), Tauschplatz (+Start-Coins),
+  je drei Stufen; Kaserne/Truppen folgen in M5
+- Speicherstand `lastbastion.save` mit Versionsnummer, Migration und `navigator.storage.persist()`
+- Tests: Sterne, Belohnungen, Freischaltung, Gebäude, Migration; Balancing-Tests mit
+  automatischen Spielern prüfen, dass Level 2/3 ohne bzw. mit Basis-Ausbau schaffbar sind
 
 ### M4 – Zeitalter-System
 - Zeitalter-Aufstieg in der Basis (Kosten + Mindest-Level), siehe `ERAS`

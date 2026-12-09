@@ -4,6 +4,7 @@ import type {
   EnemyType,
   EnemyTypeId,
   LevelDefinition,
+  Modifiers,
   TargetPriority,
   TowerLevel,
   TowerType,
@@ -106,6 +107,8 @@ export function sellValue(tower: Tower): number {
   return Math.floor(tower.invested * SELL_REFUND);
 }
 
+export const NO_MODIFIERS: Modifiers = { damage: 1, bonusBaseHp: 0, bonusStartCoins: 0 };
+
 export function damageMultiplier(enemy: EnemyType, damageType: DamageType): number {
   return enemy.resist?.[damageType] ?? 1;
 }
@@ -130,13 +133,22 @@ export class Game {
   private nextId = 1;
   private events: GameEvent[] = [];
 
+  readonly maxBaseHp: number;
+
   constructor(
     readonly level: LevelDefinition,
     readonly catalog: Catalog,
+    readonly modifiers: Modifiers = NO_MODIFIERS,
   ) {
     this.path = new Path(level.path);
-    this.coins = level.startCoins;
-    this.baseHp = level.baseHp;
+    this.coins = level.startCoins + modifiers.bonusStartCoins;
+    this.maxBaseHp = level.baseHp + modifiers.bonusBaseHp;
+    this.baseHp = this.maxBaseHp;
+  }
+
+  /** Damage per shot including base bonuses. */
+  towerDamage(tower: Tower): number {
+    return Math.round(towerStats(tower).damage * this.modifiers.damage * 10) / 10;
   }
 
   get totalWaves(): number {
@@ -276,7 +288,7 @@ export class Game {
         towerType: tower.type.id,
         damageType: tower.type.damageType,
         targetId: target.id,
-        damage: stats.damage,
+        damage: this.towerDamage(tower),
         splash: stats.splash ?? 0,
         speed: tower.type.projectileSpeed,
         x: tower.x,

@@ -66,9 +66,35 @@ export interface BuildSlot extends Point {
 export interface LevelDefinition {
   id: string;
   name: string;
+  /** Campaign coins for the first win (1 star); more stars pay more. */
+  reward: number;
   path: Point[];
   slots: BuildSlot[];
   waves: WaveDefinition[];
   startCoins: number;
   baseHp: number;
+}
+
+export type BuildingId = 'palisade' | 'smithy' | 'market';
+
+export interface BuildingLevel {
+  cost: number;
+  /** Effect at this level, meaning depends on the building. */
+  value: number;
+}
+
+export interface BuildingDefinition {
+  id: BuildingId;
+  name: string;
+  /** Describes the effect of a value, e.g. "+5 Leben". */
+  describe: (value: number) => string;
+  levels: BuildingLevel[];
+}
+
+/** Permanent bonuses from the base that apply inside every level. */
+export interface Modifiers {
+  /** Multiplier on all tower damage. */
+  damage: number;
+  bonusBaseHp: number;
+  bonusStartCoins: number;
 }

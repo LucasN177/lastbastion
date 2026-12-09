@@ -2,7 +2,8 @@ import Phaser from 'phaser';
 import { sfx } from '../audio/sfx';
 import { ENEMIES } from '../config/enemies';
 import { GAME_HEIGHT, GAME_WIDTH } from '../config/game';
-import { LEVEL_1 } from '../config/levels';
+import { BUILDINGS } from '../config/base';
+import { LEVELS } from '../config/levels';
 import { DAMAGE_TYPE_NAMES, TARGET_NAMES, TOWER_ORDER, TOWERS } from '../config/towers';
 import {
   buildCost,
@@ -16,11 +17,16 @@ import {
   type GameEvent,
   type Tower,
 } from '../core/game';
+import { modifiersFor, recordResult, type RecordedResult } from '../core/campaign';
+import { Path } from '../core/path';
 import type { BuildSlot, DamageType, TowerTypeId } from '../core/types';
+import { loadGame, saveGame } from '../storage';
 import { Button } from '../ui/Button';
 import { drawEnemy, drawLevelPips, drawTower } from '../ui/draw';
 import { FloatingTexts, Particles } from '../ui/effects';
 import { COLORS, FONT_SANS, FONT_SERIF, MIN_TOUCH } from '../ui/theme';
+import { attachViewport, computeView, type View } from '../ui/viewport';
+import { addBlocker, CoinLabel, starsText } from '../ui/widgets';
 
 const HUD_HEIGHT = 72;
 const SLOT_RADIUS = 30;
@@ -36,6 +42,10 @@ const IMPACT_COLORS: Record<DamageType, number[]> = {
 
 export class GameScene extends Phaser.Scene {
   private sim!: Game;
+  private levelIndex = 0;
+  private view!: View;
+  /** Repositions HUD elements anchored to the screen edges. */
+  private layoutHud: (() => void)[] = [];
   private accumulator = 0;
   private speedIndex = 0;
   private paused = false;
@@ -45,7 +55,7 @@ export class GameScene extends Phaser.Scene {
   private baseView!: Phaser.GameObjects.Container;
   private particles!: Particles;
   private floating!: FloatingTexts;
-  private coinsText!: Phaser.GameObjects.Text;
+  private coinsLabel!: CoinLabel;
   private hpText!: Phaser.GameObjects.Text;
   private waveText!: Phaser.GameObjects.Text;
   private waveButton!: Button;
@@ -61,9 +71,16 @@ export class GameScene extends Phaser.Scene {
     super('Game');
   }
 
+  init(data: { levelIndex?: number }): void {
+    this.levelIndex = Phaser.Math.Clamp(data.levelIndex ?? 0, 0, LEVELS.length - 1);
+  }
+
   create(): void {
     // Scenes are reused on restart, so all state is reset here.
-    this.sim = new Game(LEVEL_1, { enemies: ENEMIES, towers: TOWERS });
+    const modifiers = modifiersFor(loadGame(), BUILDINGS);
+    this.sim = new Game(LEVELS[this.levelIndex]!, { enemies: ENEMIES, towers: TOWERS }, modifiers);
+    this.view = computeView(this);
+    this.layoutHud = [];
     this.accumulator = 0;
     this.speedIndex = 0;
     this.paused = false;
@@ -81,7 +98,14 @@ export class GameScene extends Phaser.Scene {
     this.particles = new Particles(this, DEPTH.effects);
     this.floating = new FloatingTexts(this, DEPTH.effects);
     this.createHud();
-    this.showHint('Tippe auf einen Bauplatz, um einen Turm zu bauen');
+    if (this.levelIndex === 0) this.showHint('Tippe auf einen Bauplatz, um einen Turm zu bauen');
+    else this.hintStage = 2;
+
+    attachViewport(this, (view) => {
+      this.view = view;
+      for (const layout of this.layoutHud) layout();
+      this.hint?.setY(view.bottom - 30);
+    });
 
     // Pause automatically when the app goes to the background (home button, call, tab switch).
     const onVisibility = () => {
@@ -111,20 +135,36 @@ export class GameScene extends Phaser.Scene {
 
   private drawMap(): void {
     const g = this.add.graphics().setDepth(DEPTH.map);
-    g.fillStyle(COLORS.grass).fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+    // The map continues beyond the 1280×720 play area so wide and tall screens show no bars.
+    const margin = 2000;
+    g.fillStyle(COLORS.grass).fillRect(-margin, -margin, GAME_WIDTH + 2 * margin, GAME_HEIGHT + 2 * margin);
 
-    // Deterministic grass tufts and stones for texture.
-    let seed = 7;
+    // The route enters from far outside the screen.
+    const route = this.sim.level.path;
+    const [first, second] = [route[0]!, route[1]!];
+    const length = Math.hypot(first.x - second.x, first.y - second.y);
+    const points = [
+      { x: first.x + ((first.x - second.x) / length) * margin, y: first.y + ((first.y - second.y) / length) * margin },
+      ...route,
+    ];
+    const fullPath = new Path(points);
+
+    // Deterministic grass tufts, stones and bushes; sparse inside the play area, bushes only outside it.
+    let seed = 7 + this.levelIndex * 101;
     const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    for (let i = 0; i < 140; i++) {
-      const x = rand() * GAME_WIDTH;
-      const y = HUD_HEIGHT + rand() * (GAME_HEIGHT - HUD_HEIGHT);
-      if (this.sim.path.distanceTo({ x, y }) < 40) continue;
-      if (i % 7 === 0) g.fillStyle(0x6f6a60, 0.8).fillCircle(x, y, 3 + rand() * 4);
+    const spread = { x: 1400, y: 700 };
+    for (let i = 0; i < 1500; i++) {
+      const x = -spread.x + rand() * (GAME_WIDTH + 2 * spread.x);
+      const y = -spread.y + rand() * (GAME_HEIGHT + 2 * spread.y);
+      const inside = x > 0 && x < GAME_WIDTH && y > 0 && y < GAME_HEIGHT;
+      if (fullPath.distanceTo({ x, y }) < 40) continue;
+      if (!inside && i % 23 === 0) {
+        g.fillStyle(COLORS.grassDark, 0.95).fillCircle(x, y, 16 + rand() * 14);
+        g.fillStyle(COLORS.grassDark, 0.95).fillCircle(x + 14, y - 8, 12 + rand() * 10);
+      } else if (i % 7 === 0) g.fillStyle(0x6f6a60, 0.8).fillCircle(x, y, 3 + rand() * 4);
       else g.fillStyle(COLORS.grassDark, 0.9).fillEllipse(x, y, 10 + rand() * 18, 5 + rand() * 6);
     }
 
-    const points = this.sim.level.path;
     for (const [width, color] of [
       [60, COLORS.pathEdge],
       [48, COLORS.path],
@@ -164,7 +204,7 @@ export class GameScene extends Phaser.Scene {
 
     // Tapping anywhere else closes popups.
     this.add
-      .zone(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT)
+      .zone(GAME_WIDTH / 2, GAME_HEIGHT / 2, 10000, 10000)
       .setDepth(DEPTH.map)
       .setInteractive()
       .on('pointerdown', () => this.closePopup());
@@ -173,23 +213,24 @@ export class GameScene extends Phaser.Scene {
   // --- HUD -----------------------------------------------------------------
 
   private createHud(): void {
-    this.add.rectangle(GAME_WIDTH / 2, HUD_HEIGHT / 2, GAME_WIDTH, HUD_HEIGHT, COLORS.panel, 0.92).setDepth(DEPTH.hud);
-    this.add.rectangle(GAME_WIDTH / 2, HUD_HEIGHT, GAME_WIDTH, 3, COLORS.panelBorder).setDepth(DEPTH.hud);
+    const bar = this.add.rectangle(0, 0, 10, HUD_HEIGHT, COLORS.panel, 0.92).setOrigin(0).setDepth(DEPTH.hud);
+    const line = this.add.rectangle(0, 0, 10, 3, COLORS.panelBorder).setOrigin(0, 0.5).setDepth(DEPTH.hud);
+    // Swallow taps on the bar so they don't reach the map.
+    const barHit = this.add.zone(0, 0, 10, HUD_HEIGHT).setOrigin(0).setDepth(DEPTH.hud).setInteractive();
 
     const style = { fontFamily: FONT_SANS, fontSize: '30px', color: COLORS.text };
-    this.add.circle(40, HUD_HEIGHT / 2, 14, 0xf0c674).setStrokeStyle(3, 0xb8862b).setDepth(DEPTH.hud);
-    this.coinsText = this.add.text(64, HUD_HEIGHT / 2, '', style).setOrigin(0, 0.5).setDepth(DEPTH.hud);
+    this.coinsLabel = new CoinLabel(this, 0, 0).setDepth(DEPTH.hud);
 
     const heart = this.add.graphics().setDepth(DEPTH.hud);
-    heart.fillStyle(0xe57373).fillCircle(214, 30, 9).fillCircle(230, 30, 9).fillTriangle(205, 34, 239, 34, 222, 52);
-    this.hpText = this.add.text(252, HUD_HEIGHT / 2, '', style).setOrigin(0, 0.5).setDepth(DEPTH.hud);
+    heart.fillStyle(0xe57373).fillCircle(-8, -6, 9).fillCircle(8, -6, 9).fillTriangle(-17, -2, 17, -2, 0, 16);
+    this.hpText = this.add.text(0, 0, '', style).setOrigin(0, 0.5).setDepth(DEPTH.hud);
 
     this.waveText = this.add
-      .text(560, HUD_HEIGHT / 2, '', { ...style, fontFamily: FONT_SERIF, color: COLORS.textGold })
+      .text(0, 0, '', { ...style, fontFamily: FONT_SERIF, color: COLORS.textGold })
       .setOrigin(0.5)
       .setDepth(DEPTH.hud);
 
-    new Button(this, {
+    const pause = new Button(this, {
       x: 820,
       y: HUD_HEIGHT / 2,
       width: 100,
@@ -223,11 +264,26 @@ export class GameScene extends Phaser.Scene {
         this.sim.startNextWave();
       },
     }).setDepth(DEPTH.hud);
+
+    this.layoutHud.push(() => {
+      const { left, right, top, width } = this.view;
+      const y = top + HUD_HEIGHT / 2;
+      bar.setPosition(left, top).setSize(width, HUD_HEIGHT);
+      line.setPosition(left, top + HUD_HEIGHT).setSize(width, 3);
+      barHit.setPosition(left, top).setSize(width, HUD_HEIGHT);
+      this.coinsLabel.setPosition(left + 40, y);
+      heart.setPosition(left + 222, y);
+      this.hpText.setPosition(left + 252, y);
+      this.waveButton.setPosition(right - 140, y);
+      this.speedButton.setPosition(right - 350, y);
+      pause.setPosition(right - 460, y);
+      this.waveText.setPosition((left + 380 + right - 510) / 2, y);
+    });
   }
 
   private refreshHud(): void {
-    this.coinsText.setText(String(this.sim.coins));
-    this.hpText.setText(`${this.sim.baseHp}/${this.sim.level.baseHp}`);
+    this.coinsLabel.setAmount(this.sim.coins);
+    this.hpText.setText(`${this.sim.baseHp}/${this.sim.maxBaseHp}`);
     this.waveText.setText(`Welle ${this.sim.wave}/${this.sim.totalWaves}`);
     this.waveButton.setLabel(this.sim.wave === 0 ? 'Erste Welle ▶' : 'Nächste Welle ▶');
     this.waveButton.setEnabled(this.sim.canStartWave);
@@ -236,7 +292,7 @@ export class GameScene extends Phaser.Scene {
   private showHint(text: string): void {
     this.hint?.destroy();
     this.hint = this.add
-      .text(GAME_WIDTH * 0.7, GAME_HEIGHT - 30, text, {
+      .text(GAME_WIDTH * 0.7, this.view.bottom - 30, text, {
         fontFamily: FONT_SANS,
         fontSize: '24px',
         color: COLORS.text,
@@ -264,11 +320,12 @@ export class GameScene extends Phaser.Scene {
 
   /** Places a popup above or below the slot, fully on screen and clear of the HUD. */
   private popupPosition(slot: BuildSlot, width: number, height: number): { x: number; y: number } {
-    const x = Phaser.Math.Clamp(slot.x, width / 2 + 12, GAME_WIDTH - width / 2 - 12);
+    const { left, right, top, bottom } = this.view;
+    const x = Phaser.Math.Clamp(slot.x, left + width / 2 + 12, right - width / 2 - 12);
     const above = slot.y - SLOT_RADIUS - 24 - height / 2;
     const below = slot.y + SLOT_RADIUS + 24 + height / 2;
-    const y = above - height / 2 > HUD_HEIGHT + 8 ? above : below;
-    return { x, y: Math.min(y, GAME_HEIGHT - height / 2 - 8) };
+    const y = above - height / 2 > top + HUD_HEIGHT + 8 ? above : below;
+    return { x, y: Math.min(y, bottom - height / 2 - 8) };
   }
 
   private openBuildMenu(slot: BuildSlot): void {
@@ -353,7 +410,7 @@ export class GameScene extends Phaser.Scene {
       })
       .setOrigin(0, 0);
     const parts = [
-      `Schaden ${stats.damage}`,
+      `Schaden ${this.sim.towerDamage(tower)}`,
       `Reichweite ${stats.range}`,
       DAMAGE_TYPE_NAMES[tower.type.damageType],
       ...(stats.splash ? [`Fläche ${stats.splash}`] : []),
@@ -447,7 +504,7 @@ export class GameScene extends Phaser.Scene {
     this.paused = true;
     const cx = GAME_WIDTH / 2;
     const cy = GAME_HEIGHT / 2;
-    const blocker = this.add.rectangle(cx, cy, GAME_WIDTH, GAME_HEIGHT, 0x000000, 0.6).setInteractive();
+    const blocker = addBlocker(this);
     const panel = this.add.rectangle(cx, cy, 540, 380, COLORS.panel).setStrokeStyle(4, COLORS.gold);
     const title = this.add.text(cx, cy - 130, 'Pausiert', { fontFamily: FONT_SERIF, fontSize: '52px', color: COLORS.textGold }).setOrigin(0.5);
     const soundLabel = () => `Ton: ${sfx.enabled ? 'An' : 'Aus'}`;
@@ -465,8 +522,8 @@ export class GameScene extends Phaser.Scene {
     const buttons = [
       new Button(this, { x: cx - 125, y: cy - 20, width: 220, height: 76, label: 'Weiter', onPress: () => this.closePauseMenu() }),
       sound,
-      new Button(this, { x: cx - 125, y: cy + 90, width: 220, height: 76, label: 'Neustart', onPress: () => this.scene.restart() }),
-      new Button(this, { x: cx + 125, y: cy + 90, width: 220, height: 76, label: 'Menü', onPress: () => this.scene.start('Menu') }),
+      new Button(this, { x: cx - 125, y: cy + 90, width: 220, height: 76, label: 'Neustart', onPress: () => this.restart() }),
+      new Button(this, { x: cx + 125, y: cy + 90, width: 220, height: 76, label: 'Karte', onPress: () => this.scene.start('Levels') }),
     ];
     this.pauseMenu = this.add.container(0, 0, [blocker, panel, title, ...buttons]).setDepth(DEPTH.overlay);
   }
@@ -512,7 +569,7 @@ export class GameScene extends Phaser.Scene {
     if (boss) {
       // Boss health bar below the HUD.
       const w = 420;
-      const y = HUD_HEIGHT + 22;
+      const y = this.view.top + HUD_HEIGHT + 22;
       const ratio = Math.max(0, boss.hp / boss.type.hp);
       g.fillStyle(0x000000, 0.7).fillRect(GAME_WIDTH / 2 - w / 2 - 3, y - 3, w + 6, 18);
       g.fillStyle(0xc62828).fillRect(GAME_WIDTH / 2 - w / 2, y, w * ratio, 12);
@@ -611,28 +668,66 @@ export class GameScene extends Phaser.Scene {
     });
   }
 
+  private restart(): void {
+    this.scene.restart({ levelIndex: this.levelIndex });
+  }
+
   private showResult(won: boolean): void {
     this.closePopup();
     this.hideHint();
+
+    const save = loadGame();
+    const result = recordResult(save, this.sim.level, {
+      won,
+      baseHp: this.sim.baseHp,
+      maxBaseHp: this.sim.maxBaseHp,
+      wavesCleared: won ? this.sim.totalWaves : Math.max(0, this.sim.wave - 1),
+    });
+    saveGame(save);
+
     const cx = GAME_WIDTH / 2;
     const cy = GAME_HEIGHT / 2;
-    const blocker = this.add.rectangle(cx, cy, GAME_WIDTH, GAME_HEIGHT, 0x000000, 0.6).setInteractive();
-    const panel = this.add.rectangle(cx, cy, 560, 340, COLORS.panel).setStrokeStyle(4, COLORS.gold);
+    const blocker = addBlocker(this);
+    const panel = this.add.rectangle(cx, cy, 700, 420, COLORS.panel).setStrokeStyle(4, COLORS.gold);
     const title = this.add
-      .text(cx, cy - 110, won ? 'Sieg!' : 'Die Bastion ist gefallen', {
+      .text(cx, cy - 150, won ? 'Sieg!' : 'Die Bastion ist gefallen', {
         fontFamily: FONT_SERIF,
         fontSize: won ? '64px' : '44px',
         color: won ? COLORS.textGold : COLORS.danger,
       })
       .setOrigin(0.5);
-    const detail = won
-      ? `Alle ${this.sim.totalWaves} Wellen abgewehrt\nBasis: ${this.sim.baseHp}/${this.sim.level.baseHp} Leben`
-      : `In Welle ${this.sim.wave} von ${this.sim.totalWaves}`;
-    const text = this.add
-      .text(cx, cy - 20, detail, { fontFamily: FONT_SANS, fontSize: '26px', color: COLORS.text, align: 'center' })
+    const stars = this.add
+      .text(cx, cy - 78, won ? starsText(result.stars) : '', { fontFamily: FONT_SANS, fontSize: '52px', color: COLORS.textGold })
       .setOrigin(0.5);
-    const again = new Button(this, { x: cx - 130, y: cy + 100, width: 220, height: 64, label: 'Nochmal', onPress: () => this.scene.restart() });
-    const menu = new Button(this, { x: cx + 130, y: cy + 100, width: 220, height: 64, label: 'Menü', onPress: () => this.scene.start('Menu') });
-    this.add.container(0, 0, [blocker, panel, title, text, again, menu]).setDepth(DEPTH.overlay);
+    const text = this.add
+      .text(cx, cy + 6, this.resultText(won, result), { fontFamily: FONT_SANS, fontSize: '24px', color: COLORS.text, align: 'center' })
+      .setOrigin(0.5);
+
+    const hasNext = won && this.levelIndex + 1 < LEVELS.length;
+    const buttonY = cy + 136;
+    const button = (x: number, label: string, onPress: () => void) => new Button(this, { x, y: buttonY, width: 200, height: 76, label, onPress });
+    const buttons = [
+      button(cx - 215, 'Nochmal', () => this.restart()),
+      button(cx, 'Bastion', () => this.scene.start('Base')),
+      hasNext
+        ? button(cx + 215, 'Weiter ▶', () => this.scene.start('Game', { levelIndex: this.levelIndex + 1 }))
+        : button(cx + 215, 'Karte', () => this.scene.start('Levels')),
+    ];
+    this.add.container(0, 0, [blocker, panel, title, stars, text, ...buttons]).setDepth(DEPTH.overlay);
+  }
+
+  private resultText(won: boolean, result: RecordedResult): string {
+    const reward = `+${result.reward} Coins für die Bastion`;
+    if (!won) {
+      const lines = [`In Welle ${this.sim.wave} von ${this.sim.totalWaves}`];
+      if (result.reward > 0) lines.push(reward);
+      lines.push('Tipp: Baue die Bastion aus, um stärker zu werden.');
+      return lines.join('\n');
+    }
+    const lines = [`Basis: ${this.sim.baseHp}/${this.sim.maxBaseHp} Leben`, reward];
+    const next = LEVELS[this.levelIndex + 1];
+    if (result.firstWin && next) lines.push(`Neues Level freigeschaltet: ${next.name}`);
+    else if (!result.firstWin && result.improvedStars) lines.push('Neuer Bestwert!');
+    return lines.join('\n');
   }
 }

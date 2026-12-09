@@ -10,6 +10,7 @@ function level(overrides: Partial<LevelDefinition> = {}): LevelDefinition {
   return {
     id: 'test',
     name: 'Test',
+    reward: 100,
     startCoins: 100,
     baseHp: 5,
     path: [

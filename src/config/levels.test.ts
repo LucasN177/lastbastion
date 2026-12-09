@@ -1,40 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { buildCost, Game, TICK, upgradeCost } from '../core/game';
+import { modifiersFor, newSave } from '../core/campaign';
 import { Path } from '../core/path';
-import type { TowerTypeId } from '../core/types';
-import { ENEMIES } from './enemies';
+import type { BuildingId, Modifiers } from '../core/types';
+import { playGreedy, playScripted, type Action } from './autoplay';
+import { BUILDINGS } from './base';
 import { GAME_HEIGHT, GAME_WIDTH } from './game';
-import { LEVEL_1 } from './levels';
-import { TOWERS } from './towers';
+import { LEVEL_1, LEVEL_2, LEVEL_3, LEVELS } from './levels';
 
-const catalog = { enemies: ENEMIES, towers: TOWERS };
-
-type Action = [slot: string, tower: TowerTypeId] | [slot: string, 'upgrade'];
-
-/**
- * Plays the level headlessly: performs the actions in order as soon as they are
- * affordable and starts each wave once the previous one is cleared.
- */
-export function autoplay(actions: Action[]): Game {
-  const game = new Game(LEVEL_1, catalog);
-  const queue = [...actions];
-  for (let t = 0; t < 1200 && !game.isOver; t += TICK) {
-    while (queue.length > 0) {
-      const [slot, what] = queue[0]!;
-      const tower = game.towerAt(slot);
-      const cost = what === 'upgrade' ? (tower ? upgradeCost(tower) : undefined) : buildCost(TOWERS[what]);
-      if (cost === undefined || game.coins < cost) break;
-      if (what === 'upgrade') game.upgrade(slot);
-      else game.build(slot, what);
-      queue.shift();
-    }
-    if (game.canStartWave && game.enemies.length === 0) game.startNextWave();
-    game.update();
-  }
-  return game;
-}
-
-export const WEAK_BUILD: Action[] = [
+const WEAK_BUILD: Action[] = [
   ['s3', 'slingshot'],
   ['s4', 'slingshot'],
   ['s6', 'spear'],
@@ -43,7 +16,7 @@ export const WEAK_BUILD: Action[] = [
   ['s9', 'spear'],
 ];
 
-export const STRONG_BUILD: Action[] = [
+const STRONG_BUILD: Action[] = [
   ['s3', 'slingshot'],
   ['s4', 'slingshot'],
   ['s6', 'spear'],
@@ -69,28 +42,68 @@ export const STRONG_BUILD: Action[] = [
   ['s10', 'upgrade'],
 ];
 
-describe('level 1', () => {
-  const path = new Path(LEVEL_1.path);
+/** Base upgrade states a player plausibly has at each point of the campaign. */
+const BASE: Record<'none' | 'light' | 'medium', Partial<Record<BuildingId, number>>> = {
+  none: {},
+  light: { palisade: 1, market: 1 },
+  medium: { palisade: 2, smithy: 1, market: 2 },
+};
 
-  it('keeps build slots off the path and inside the play area', () => {
-    for (const slot of LEVEL_1.slots) {
+function modifiers(setup: keyof typeof BASE): Modifiers {
+  const save = newSave();
+  save.buildings = BASE[setup];
+  return modifiersFor(save, BUILDINGS);
+}
+
+describe.each(LEVELS.map((level) => [level.id, level] as const))('level %s layout', (_id, level) => {
+  const path = new Path(level.path);
+
+  it('keeps build slots off the path, apart and inside the play area', () => {
+    for (const slot of level.slots) {
       expect(path.distanceTo(slot), slot.id).toBeGreaterThanOrEqual(55);
       expect(slot.x).toBeGreaterThan(40);
       expect(slot.x).toBeLessThan(GAME_WIDTH - 40);
       expect(slot.y).toBeGreaterThan(110);
       expect(slot.y).toBeLessThan(GAME_HEIGHT - 40);
+      for (const other of level.slots) {
+        if (other !== slot) expect(Math.hypot(other.x - slot.x, other.y - slot.y), `${slot.id}-${other.id}`).toBeGreaterThanOrEqual(84);
+      }
     }
   });
 
-  it('is lost without towers', () => {
-    expect(autoplay([]).status).toBe('lost');
+  it('has unique slot ids', () => {
+    expect(new Set(level.slots.map((s) => s.id)).size).toBe(level.slots.length);
+  });
+});
+
+describe('balancing', () => {
+  it('level 1 is lost without towers', () => {
+    expect(playScripted(LEVEL_1, []).status).toBe('lost');
   });
 
-  it('is not trivial: six un-upgraded towers are not enough', () => {
-    expect(autoplay(WEAK_BUILD).status).toBe('lost');
+  it('level 1 is not trivial: six un-upgraded towers are not enough', () => {
+    expect(playScripted(LEVEL_1, WEAK_BUILD).status).toBe('lost');
   });
 
-  it('can be won with upgrades and a mix of damage types', () => {
-    expect(autoplay(STRONG_BUILD).status).toBe('won');
+  it('level 1 can be won without base upgrades by a good build', () => {
+    expect(playScripted(LEVEL_1, STRONG_BUILD).status).toBe('won');
+  });
+
+  it('level 2 needs tower upgrades without base upgrades', () => {
+    expect(playGreedy(LEVEL_2, modifiers('none'), undefined, false).status).toBe('lost');
+  });
+
+  it('level 2 is won comfortably with a lightly upgraded base', () => {
+    const game = playGreedy(LEVEL_2, modifiers('light'));
+    expect(game.status).toBe('won');
+    expect(game.baseHp / game.maxBaseHp).toBeGreaterThanOrEqual(0.5);
+  });
+
+  it('level 3 cannot be won without base upgrades', () => {
+    expect(playGreedy(LEVEL_3, modifiers('none')).status).toBe('lost');
+  });
+
+  it('level 3 is won with a moderately upgraded base', () => {
+    expect(playGreedy(LEVEL_3, modifiers('medium')).status).toBe('won');
   });
 });
