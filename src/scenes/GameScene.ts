@@ -46,6 +46,7 @@ import {
 import { FloatingTexts, Particles } from '../ui/effects';
 import { BUTTON, css, FONT_SANS, fontPx, MIN_TOUCH, SCRIM, SIGNAL, TYPE, UI } from '../ui/theme';
 import { attachViewport, computeView, type View } from '../ui/viewport';
+import { Bastion3D } from '../ui/bastion3d';
 import { addSpriteImage, ensureEraSprites, findSprite, SpriteLayer } from '../ui/sprites';
 import { addBlocker, CoinLabel, starsText, useEraTheme } from '../ui/widgets';
 
@@ -87,6 +88,7 @@ export class GameScene extends Phaser.Scene {
   /** Last x of each unit, to face sprites the way they walk. */
   private lastX = new Map<string, { x: number; left: boolean }>();
   private baseView!: Phaser.GameObjects.Container;
+  private bastion?: Bastion3D;
   private particles!: Particles;
   private floating!: FloatingTexts;
   private coinsLabel!: CoinLabel;
@@ -185,6 +187,7 @@ export class GameScene extends Phaser.Scene {
       }
       this.particles.update(Math.min(delta / 1000, 0.1));
     }
+    this.bastion?.update(delta);
     this.drawUnits();
     this.refreshHud();
     this.refreshAbilities();
@@ -242,13 +245,31 @@ export class GameScene extends Phaser.Scene {
     const end = points.at(-1)!;
     this.baseView = this.add.container(end.x + 40, end.y).setDepth(DEPTH.towers);
     const sprite = findSprite(this, this.sim.level.era, 'base', 'bastion');
-    if (sprite) {
-      this.baseView.add(addSpriteImage(this, sprite, 0, 0));
-    } else {
-      const base = this.add.graphics();
-      drawBase(base, this.sim.level.era);
-      this.baseView.add(base);
-    }
+    let fallback: Phaser.GameObjects.Image | Phaser.GameObjects.Graphics;
+    if (sprite) fallback = addSpriteImage(this, sprite, 0, 0);
+    else drawBase((fallback = this.add.graphics()), this.sim.level.era);
+    this.baseView.add(fallback);
+    // The live 3D bastion replaces the picture once three.js and the model are loaded.
+    const before = points.at(-2)!;
+    const segment = Math.hypot(end.x - before.x, end.y - before.y) || 1;
+    const [dx, dy] = [(end.x - before.x) / segment, (end.y - before.y) / segment];
+    Bastion3D.create(this, this.sim.level.era, dx, dy, theme)
+      .then((bastion) => {
+        if (!this.sys.isActive() || this.bastion !== undefined) return bastion.destroy();
+        this.bastion = bastion;
+        fallback.destroy();
+        // The gate sits where the path ends, so the road runs into it, but the bastion stays on screen.
+        const { bounds } = bastion;
+        const gateX = Phaser.Math.Clamp(end.x + dx * 18, 12 - bounds.left, GAME_WIDTH - 12 - bounds.right);
+        const gateY = Phaser.Math.Clamp(end.y + dy * 18, 84 - bounds.top, GAME_HEIGHT - 12 - bounds.bottom);
+        this.baseView.setPosition(gateX + bastion.offset.x, gateY + bastion.offset.y).add(bastion.image);
+        bastion.setHealth(this.sim.baseHp / this.sim.maxBaseHp);
+      })
+      .catch((error: unknown) => console.warn('3D bastion unavailable, keeping the picture', error));
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.bastion?.destroy();
+      this.bastion = undefined;
+    });
   }
 
   private createSlots(): void {
@@ -911,6 +932,8 @@ export class GameScene extends Phaser.Scene {
         this.cameras.main.shake(120, 0.004);
         this.tweens.add({ targets: this.baseView, scale: 1.08, duration: 80, yoyo: true });
         this.particles.burst(this.baseView.x, this.baseView.y - 20, SIGNAL.hp, 12, 160, 4);
+        this.bastion?.hit();
+        this.bastion?.setHealth(this.sim.baseHp / this.sim.maxBaseHp);
         sfx.play('baseHit');
         break;
       case 'waveStarted': {
