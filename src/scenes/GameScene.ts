@@ -221,6 +221,11 @@ export class GameScene extends Phaser.Scene {
     this.input.on('pointermove', onMove);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.input.off('pointermove', onMove));
 
+    // Escape always opens the pause menu, a second press continues.
+    const onEscape = () => (this.pauseMenu ? this.closePauseMenu() : this.openPauseMenu());
+    this.input.keyboard?.on('keydown-ESC', onEscape);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.input.keyboard?.off('keydown-ESC', onEscape));
+
     // Pause automatically when the app goes to the background (home button, call, tab switch).
     const onVisibility = () => {
       if (!document.hidden) return;
@@ -852,6 +857,7 @@ export class GameScene extends Phaser.Scene {
   private openPauseMenu(): void {
     if (this.pauseMenu || this.sim.isOver) return;
     this.closePopup();
+    if (this.aiming) this.cancelAim();
     this.paused = true;
     const cx = GAME_WIDTH / 2;
     const cy = GAME_HEIGHT / 2;
