@@ -4,7 +4,7 @@ import { GAME_WIDTH } from '../config/game';
 import { LEVELS } from '../config/levels';
 import { hasReachedEra, isLevelUnlocked, type SaveData } from '../core/campaign';
 import type { LevelDefinition } from '../core/types';
-import { loadGame } from '../storage';
+import { loadGame, loadRun } from '../storage';
 import { Button } from '../ui/Button';
 import { addPanel } from '../ui/Panel';
 import { ART } from '../ui/draw';
@@ -104,18 +104,21 @@ export class LevelSelectScene extends Phaser.Scene {
     const stars = this.add
       .text(0, 92, starsText(progress?.stars ?? 0), { fontFamily: FONT_SANS, fontSize: fontPx('h2'), color: UI.textAccent })
       .setOrigin(0.5);
+    const run = loadRun();
+    const resume = unlocked && run?.levelId === level.id;
     let info = `${level.waves.length} Wellen · Belohnung ${level.reward}`;
+    if (resume) info = `Fortsetzen ab Welle ${run.wave + 1} von ${level.waves.length}`;
     if (!hasReachedEra(save, level.era)) info = `Erst ab ${getEra(level.era).name}`;
     else if (!unlocked) info = `Gewinne zuerst „${LEVELS[index - 1]!.name}“`;
     const detail = this.add
-      .text(0, 138, info, { fontFamily: FONT_SANS, fontSize: fontPx('small'), color: unlocked ? UI.text : css(SIGNAL.danger) })
+      .text(0, 138, info, { fontFamily: FONT_SANS, fontSize: fontPx('small'), color: resume ? UI.textAccent : unlocked ? UI.text : css(SIGNAL.danger) })
       .setOrigin(0.5);
     const hit = this.add.zone(0, 0, CARD_W, CARD_H).setInteractive({ useHandCursor: unlocked });
     hit.on('pointerdown', () => bg.setFillStyle(unlocked ? UI.panelRaised : UI.panel));
     hit.on('pointerout', () => bg.setFillStyle(UI.panel));
     hit.on('pointerup', () => {
       bg.setFillStyle(UI.panel);
-      if (unlocked) this.scene.start('Game', { levelIndex: index });
+      if (unlocked) this.scene.start('Game', { levelIndex: index, resume });
     });
     card.add([bg, preview, number, name, stars, detail, hit]);
   }

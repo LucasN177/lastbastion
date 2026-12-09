@@ -25,7 +25,7 @@ import { ABILITIES } from '../config/abilities';
 import { RESEARCH } from '../config/research';
 import { Path } from '../core/path';
 import type { AbilityDefinition, AbilityId, BuildSlot, TowerTypeId } from '../core/types';
-import { loadGame, saveGame } from '../storage';
+import { clearRun, loadGame, loadRun, saveGame, saveRun } from '../storage';
 import { Button } from '../ui/Button';
 import { addPanel } from '../ui/Panel';
 import {
@@ -71,6 +71,10 @@ interface AbilityView {
 export class GameScene extends Phaser.Scene {
   private sim!: Game;
   private levelIndex = 0;
+  /** Continue the saved run of this level instead of starting fresh. */
+  private resume = false;
+  /** The last run state written to storage, to write only on change. */
+  private savedRun = '';
   /** The bastion's era: decides which towers can be built. */
   private era: EraId = 'stone';
   private view!: View;
@@ -112,8 +116,9 @@ export class GameScene extends Phaser.Scene {
     super('Game');
   }
 
-  init(data: { levelIndex?: number }): void {
+  init(data: { levelIndex?: number; resume?: boolean }): void {
     this.levelIndex = Phaser.Math.Clamp(data.levelIndex ?? 0, 0, LEVELS.length - 1);
+    this.resume = data.resume ?? false;
   }
 
   create(): void {
@@ -126,7 +131,13 @@ export class GameScene extends Phaser.Scene {
     this.aiming = undefined;
     this.abilityViews = [];
     const modifiers = modifiersFor(save, BUILDINGS, RESEARCH, Object.values(ABILITIES));
-    this.sim = new Game(LEVELS[this.levelIndex]!, { enemies: ENEMIES, towers: TOWERS, abilities: ABILITIES }, modifiers);
+    const level = LEVELS[this.levelIndex]!;
+    const catalog = { enemies: ENEMIES, towers: TOWERS, abilities: ABILITIES };
+    const run = this.resume ? loadRun() : undefined;
+    this.sim = run?.levelId === level.id ? Game.restore(level, catalog, modifiers, run) : new Game(level, catalog, modifiers);
+    // Only one run is kept: starting a level replaces any other saved run.
+    if (!run || run.levelId !== level.id) clearRun();
+    this.savedRun = '';
     this.view = computeView(this);
     this.layoutHud = [];
     this.accumulator = 0;
@@ -147,11 +158,13 @@ export class GameScene extends Phaser.Scene {
     this.towerGraphics = this.add.graphics().setDepth(DEPTH.towers);
     this.units = this.add.graphics().setDepth(DEPTH.units);
     ensureEraSprites(this, this.sim.level.era, () => this.drawTowers());
+    // A resumed run starts with towers already standing.
+    this.drawTowers();
     this.range = this.add.graphics().setDepth(DEPTH.range);
     this.particles = new Particles(this, DEPTH.effects);
     this.floating = new FloatingTexts(this, DEPTH.effects);
     this.createHud();
-    if (this.levelIndex === 0) this.showHint('Tippe auf einen Bauplatz, um einen Turm zu bauen');
+    if (this.levelIndex === 0 && this.sim.wave === 0 && this.sim.towers.length === 0) this.showHint('Tippe auf einen Bauplatz, um einen Turm zu bauen');
     else this.hintStage = 2;
 
     attachViewport(this, (view) => {
@@ -168,7 +181,9 @@ export class GameScene extends Phaser.Scene {
 
     // Pause automatically when the app goes to the background (home button, call, tab switch).
     const onVisibility = () => {
-      if (document.hidden && this.sim.status === 'running') this.openPauseMenu();
+      if (!document.hidden) return;
+      this.persistRun();
+      if (this.sim.status === 'running') this.openPauseMenu();
     };
     document.addEventListener('visibilitychange', onVisibility);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => document.removeEventListener('visibilitychange', onVisibility));
@@ -184,6 +199,7 @@ export class GameScene extends Phaser.Scene {
         this.accumulator -= TICK;
       }
       this.particles.update(Math.min(delta / 1000, 0.1));
+      this.persistRun();
     }
     this.drawUnits();
     this.refreshHud();
@@ -923,10 +939,12 @@ export class GameScene extends Phaser.Scene {
         this.banner(`Welle ${event.wave} überstanden · +${event.bonus}`);
         break;
       case 'won':
+        clearRun();
         sfx.play('won');
         this.showResult(true);
         break;
       case 'lost':
+        clearRun();
         sfx.play('lost');
         this.showResult(false);
         break;
@@ -956,7 +974,21 @@ export class GameScene extends Phaser.Scene {
   }
 
   private restart(): void {
+    clearRun();
     this.scene.restart({ levelIndex: this.levelIndex });
+  }
+
+  /**
+   * Saves the run whenever it is calm (between waves) and something that
+   * matters changed. Ability cooldowns alone do not trigger a write.
+   */
+  private persistRun(): void {
+    const run = this.sim.snapshot();
+    if (!run) return;
+    const key = JSON.stringify({ ...run, abilityCooldowns: undefined });
+    if (key === this.savedRun) return;
+    this.savedRun = key;
+    saveRun(run);
   }
 
   private showResult(won: boolean): void {

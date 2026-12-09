@@ -201,6 +201,28 @@ export function damageMultiplier(enemy: EnemyType, damageType: DamageType): numb
 }
 
 /**
+ * A level in progress, taken between waves when no enemy is on the map.
+ * Resuming restores exactly this state, so a run can continue after the app
+ * was closed.
+ */
+export interface RunSnapshot {
+  levelId: string;
+  /** Waves started (and finished) so far. */
+  wave: number;
+  coins: number;
+  baseHp: number;
+  towers: {
+    slotId: string;
+    type: TowerTypeId;
+    level: number;
+    invested: number;
+    targeting: TargetPriority;
+    rally?: Point;
+  }[];
+  abilityCooldowns: Partial<Record<AbilityId, number>>;
+}
+
+/**
  * The complete simulation of one level. Pure logic, no rendering: the scene
  * calls `update` with fixed ticks and renders the resulting state and events.
  */
@@ -236,6 +258,66 @@ export class Game {
     this.maxBaseHp = level.baseHp + modifiers.bonusBaseHp;
     this.baseHp = this.maxBaseHp;
     for (const id of modifiers.abilities) this.abilityCooldowns[id] = 0;
+  }
+
+  /** True between waves: nothing on the map, nothing left to spawn, not over. */
+  get isCalm(): boolean {
+    return !this.isOver && this.enemies.length === 0 && this.spawners.every((s) => s.spawner.done);
+  }
+
+  /** The state to resume from, or undefined while a wave is under way. */
+  snapshot(): RunSnapshot | undefined {
+    if (!this.isCalm) return undefined;
+    return {
+      levelId: this.level.id,
+      wave: this.wave,
+      coins: this.coins,
+      baseHp: this.baseHp,
+      towers: this.towers.map((t) => ({
+        slotId: t.slotId,
+        type: t.type.id,
+        level: t.level,
+        invested: t.invested,
+        targeting: t.targeting,
+        ...(t.rally ? { rally: { x: t.rally.x, y: t.rally.y } } : {}),
+      })),
+      abilityCooldowns: { ...this.abilityCooldowns },
+    };
+  }
+
+  /** Rebuilds a level from a snapshot. Unknown slots or towers are skipped. */
+  static restore(level: LevelDefinition, catalog: Catalog, modifiers: Modifiers, snapshot: RunSnapshot): Game {
+    const game = new Game(level, catalog, modifiers);
+    game.coins = snapshot.coins;
+    game.baseHp = Math.min(snapshot.baseHp, game.maxBaseHp);
+    game.wave = Math.min(snapshot.wave, game.totalWaves);
+    game.status = game.wave > 0 ? 'running' : 'ready';
+    for (const saved of snapshot.towers) {
+      const slot = level.slots.find((s) => s.id === saved.slotId);
+      const type = catalog.towers[saved.type];
+      if (!slot || !type || game.towerAt(slot.id)) continue;
+      const tower: Tower = {
+        id: game.nextId++,
+        slotId: slot.id,
+        type,
+        level: Math.min(saved.level, type.levels.length - 1),
+        invested: saved.invested,
+        targeting: saved.targeting,
+        x: slot.x,
+        y: slot.y,
+        cooldownLeft: 0,
+      };
+      game.towers.push(tower);
+      if (isBarracks(type)) {
+        tower.rally = saved.rally ? game.path.nearestPoint(saved.rally) : game.path.nearestPoint(slot);
+        game.syncSoldiers(tower);
+        // Soldiers stand at their posts right away.
+        for (const soldier of game.soldiersOf(tower)) Object.assign(soldier, game.home(tower, soldier));
+      }
+    }
+    for (const id of modifiers.abilities) game.abilityCooldowns[id] = snapshot.abilityCooldowns[id] ?? 0;
+    game.events = [];
+    return game;
   }
 
   /** Damage per shot (or per soldier blow) including base and research bonuses. */

@@ -1,6 +1,9 @@
 import { migrate, newSave, type SaveData } from './core/campaign';
+import type { RunSnapshot } from './core/game';
 
 const KEY = 'lastbastion.save';
+/** The level in progress, at most one. */
+const RUN_KEY = 'lastbastion.run';
 
 export function loadGame(): SaveData {
   try {
@@ -23,5 +26,33 @@ export function saveGame(save: SaveData): void {
     persistRequested = true;
     // Ask the browser not to evict the save (iOS/Android clear site data under storage pressure).
     void navigator.storage?.persist?.().catch(() => false);
+  }
+}
+
+/** The level in progress, if the player left one between waves. */
+export function loadRun(): RunSnapshot | undefined {
+  try {
+    const raw = localStorage.getItem(RUN_KEY);
+    if (!raw) return undefined;
+    const run = JSON.parse(raw) as RunSnapshot;
+    return typeof run.levelId === 'string' && Array.isArray(run.towers) ? run : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export function saveRun(run: RunSnapshot): void {
+  try {
+    localStorage.setItem(RUN_KEY, JSON.stringify(run));
+  } catch {
+    // Storage full or blocked: the run just cannot be resumed.
+  }
+}
+
+export function clearRun(): void {
+  try {
+    localStorage.removeItem(RUN_KEY);
+  } catch {
+    // Nothing to clear.
   }
 }
