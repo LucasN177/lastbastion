@@ -1,8 +1,22 @@
 import { Path, type Point } from './path';
-import type { EnemyType, EnemyTypeId, LevelDefinition, TowerType, TowerTypeId } from './types';
+import type {
+  DamageType,
+  EnemyType,
+  EnemyTypeId,
+  LevelDefinition,
+  TargetPriority,
+  TowerLevel,
+  TowerType,
+  TowerTypeId,
+} from './types';
 import { WaveSpawner } from './waves';
 
 export const TICK = 1 / 60;
+
+/** Share of all coins spent on a tower that selling it returns. */
+export const SELL_REFUND = 0.7;
+
+export const TARGET_PRIORITIES: readonly TargetPriority[] = ['first', 'last', 'strongest', 'nearest'];
 
 export interface Catalog {
   enemies: Record<EnemyTypeId, EnemyType>;
@@ -24,6 +38,11 @@ export interface Tower {
   id: number;
   slotId: string;
   type: TowerType;
+  /** 0-based index into `type.levels`. */
+  level: number;
+  /** Coins spent on building and upgrading, basis for the sell refund. */
+  invested: number;
+  targeting: TargetPriority;
   x: number;
   y: number;
   cooldownLeft: number;
@@ -32,11 +51,16 @@ export interface Tower {
 export interface Projectile {
   id: number;
   towerType: TowerTypeId;
+  damageType: DamageType;
   targetId: number;
   damage: number;
+  splash: number;
   speed: number;
   x: number;
   y: number;
+  /** Last known target position; splash shots still land there if the target dies. */
+  tx: number;
+  ty: number;
 }
 
 export type GameStatus = 'ready' | 'running' | 'won' | 'lost';
@@ -44,20 +68,46 @@ export type GameStatus = 'ready' | 'running' | 'won' | 'lost';
 export type GameEvent =
   | { type: 'enemySpawned'; enemy: Enemy }
   | { type: 'enemyKilled'; enemy: Enemy; reward: number }
-  | { type: 'enemyHit'; enemy: Enemy; damage: number }
+  | { type: 'enemyHit'; enemy: Enemy; damage: number; multiplier: number; damageType: DamageType }
+  | { type: 'impact'; x: number; y: number; splash: number; damageType: DamageType }
   | { type: 'baseHit'; enemy: Enemy; damage: number }
   | { type: 'towerFired'; tower: Tower; projectile: Projectile }
   | { type: 'towerBuilt'; tower: Tower }
+  | { type: 'towerUpgraded'; tower: Tower }
+  | { type: 'towerSold'; tower: Tower; refund: number }
   | { type: 'waveStarted'; wave: number }
   | { type: 'waveCleared'; wave: number; bonus: number }
   | { type: 'won' }
   | { type: 'lost' };
 
-export type BuildResult = { ok: true; tower: Tower } | { ok: false; reason: 'occupied' | 'unknownSlot' | 'notEnoughCoins' | 'gameOver' };
+type Failure<R extends string> = { ok: false; reason: R };
+export type BuildResult = { ok: true; tower: Tower } | Failure<'occupied' | 'unknownSlot' | 'notEnoughCoins' | 'gameOver'>;
+export type UpgradeResult = { ok: true; tower: Tower } | Failure<'noTower' | 'maxLevel' | 'notEnoughCoins' | 'gameOver'>;
 
 /** Coins awarded for clearing wave number `wave` (1-based). */
 export function waveBonus(wave: number): number {
   return 15 + 5 * wave;
+}
+
+export function towerStats(tower: Tower): TowerLevel {
+  return tower.type.levels[tower.level]!;
+}
+
+export function buildCost(type: TowerType): number {
+  return type.levels[0]!.cost;
+}
+
+/** Cost of the next upgrade, or undefined at max level. */
+export function upgradeCost(tower: Tower): number | undefined {
+  return tower.type.levels[tower.level + 1]?.cost;
+}
+
+export function sellValue(tower: Tower): number {
+  return Math.floor(tower.invested * SELL_REFUND);
+}
+
+export function damageMultiplier(enemy: EnemyType, damageType: DamageType): number {
+  return enemy.resist?.[damageType] ?? 1;
 }
 
 /**
@@ -112,13 +162,56 @@ export class Game {
     if (!slot) return { ok: false, reason: 'unknownSlot' };
     if (this.towerAt(slotId)) return { ok: false, reason: 'occupied' };
     const type = this.catalog.towers[towerId];
-    if (this.coins < type.cost) return { ok: false, reason: 'notEnoughCoins' };
+    const cost = buildCost(type);
+    if (this.coins < cost) return { ok: false, reason: 'notEnoughCoins' };
 
-    this.coins -= type.cost;
-    const tower: Tower = { id: this.nextId++, slotId, type, x: slot.x, y: slot.y, cooldownLeft: 0 };
+    this.coins -= cost;
+    const tower: Tower = {
+      id: this.nextId++,
+      slotId,
+      type,
+      level: 0,
+      invested: cost,
+      targeting: 'first',
+      x: slot.x,
+      y: slot.y,
+      cooldownLeft: 0,
+    };
     this.towers.push(tower);
     this.events.push({ type: 'towerBuilt', tower });
     return { ok: true, tower };
+  }
+
+  upgrade(slotId: string): UpgradeResult {
+    if (this.isOver) return { ok: false, reason: 'gameOver' };
+    const tower = this.towerAt(slotId);
+    if (!tower) return { ok: false, reason: 'noTower' };
+    const cost = upgradeCost(tower);
+    if (cost === undefined) return { ok: false, reason: 'maxLevel' };
+    if (this.coins < cost) return { ok: false, reason: 'notEnoughCoins' };
+
+    this.coins -= cost;
+    tower.invested += cost;
+    tower.level++;
+    this.events.push({ type: 'towerUpgraded', tower });
+    return { ok: true, tower };
+  }
+
+  /** Removes the tower and refunds part of what was spent on it. Returns the refund. */
+  sell(slotId: string): number | undefined {
+    if (this.isOver) return undefined;
+    const tower = this.towerAt(slotId);
+    if (!tower) return undefined;
+    const refund = sellValue(tower);
+    this.coins += refund;
+    this.towers.splice(this.towers.indexOf(tower), 1);
+    this.events.push({ type: 'towerSold', tower, refund });
+    return refund;
+  }
+
+  setTargeting(slotId: string, priority: TargetPriority): void {
+    const tower = this.towerAt(slotId);
+    if (tower) tower.targeting = priority;
   }
 
   startNextWave(): boolean {
@@ -174,55 +267,88 @@ export class Game {
     for (const tower of this.towers) {
       tower.cooldownLeft = Math.max(0, tower.cooldownLeft - dt);
       if (tower.cooldownLeft > 0) continue;
-      const target = this.findTarget(tower);
+      const stats = towerStats(tower);
+      const target = this.findTarget(tower, stats.range);
       if (!target) continue;
-      tower.cooldownLeft = tower.type.cooldown;
+      tower.cooldownLeft = stats.cooldown;
       const projectile: Projectile = {
         id: this.nextId++,
         towerType: tower.type.id,
+        damageType: tower.type.damageType,
         targetId: target.id,
-        damage: tower.type.damage,
+        damage: stats.damage,
+        splash: stats.splash ?? 0,
         speed: tower.type.projectileSpeed,
         x: tower.x,
         y: tower.y,
+        tx: target.x,
+        ty: target.y,
       };
       this.projectiles.push(projectile);
       this.events.push({ type: 'towerFired', tower, projectile });
     }
   }
 
-  /** Targets the enemy furthest along the path within range ("first"). */
-  private findTarget(tower: Tower): Enemy | undefined {
-    let best: Enemy | undefined;
-    for (const enemy of this.enemies) {
-      if (distance(tower, enemy) > tower.type.range) continue;
-      if (!best || enemy.distance > best.distance) best = enemy;
-    }
-    return best;
+  private findTarget(tower: Tower, range: number): Enemy | undefined {
+    const inRange = this.enemies.filter((e) => distance(tower, e) <= range);
+    if (inRange.length === 0) return undefined;
+    const score = (e: Enemy): number => {
+      switch (tower.targeting) {
+        case 'first':
+          return e.distance;
+        case 'last':
+          return -e.distance;
+        case 'strongest':
+          // Ties go to the enemy furthest along.
+          return e.hp * 1e6 + e.distance;
+        case 'nearest':
+          return -distance(tower, e);
+      }
+    };
+    return inRange.reduce((best, e) => (score(e) > score(best) ? e : best));
   }
 
   private moveProjectiles(dt: number): void {
     for (const projectile of [...this.projectiles]) {
       const target = this.enemies.find((e) => e.id === projectile.targetId);
-      if (!target) {
-        this.projectiles.splice(this.projectiles.indexOf(projectile), 1);
+      if (target) {
+        projectile.tx = target.x;
+        projectile.ty = target.y;
+      } else if (projectile.splash === 0) {
+        // Single-target shots fizzle when their target is gone.
+        this.removeProjectile(projectile);
         continue;
       }
       const step = projectile.speed * dt;
-      const remaining = distance(projectile, target);
-      if (remaining <= step + target.type.radius) {
-        this.projectiles.splice(this.projectiles.indexOf(projectile), 1);
-        this.hit(target, projectile.damage);
+      const remaining = Math.hypot(projectile.tx - projectile.x, projectile.ty - projectile.y);
+      const hitRadius = target ? target.type.radius : 0;
+      if (remaining <= step + hitRadius) {
+        this.removeProjectile(projectile);
+        this.impact(projectile, target);
       } else {
-        projectile.x += ((target.x - projectile.x) / remaining) * step;
-        projectile.y += ((target.y - projectile.y) / remaining) * step;
+        projectile.x += ((projectile.tx - projectile.x) / remaining) * step;
+        projectile.y += ((projectile.ty - projectile.y) / remaining) * step;
       }
     }
   }
 
-  private hit(enemy: Enemy, damage: number): void {
+  private impact(projectile: Projectile, target: Enemy | undefined): void {
+    const { tx: x, ty: y, splash, damageType, damage } = projectile;
+    this.events.push({ type: 'impact', x, y, splash, damageType });
+    if (splash > 0) {
+      for (const enemy of [...this.enemies]) {
+        if (Math.hypot(enemy.x - x, enemy.y - y) <= splash + enemy.type.radius) this.hit(enemy, damage, damageType);
+      }
+    } else if (target) {
+      this.hit(target, damage, damageType);
+    }
+  }
+
+  private hit(enemy: Enemy, baseDamage: number, damageType: DamageType): void {
+    const multiplier = damageMultiplier(enemy.type, damageType);
+    const damage = baseDamage * multiplier;
     enemy.hp -= damage;
-    this.events.push({ type: 'enemyHit', enemy, damage });
+    this.events.push({ type: 'enemyHit', enemy, damage, multiplier, damageType });
     if (enemy.hp <= 0) {
       this.coins += enemy.type.reward;
       this.events.push({ type: 'enemyKilled', enemy, reward: enemy.type.reward });
@@ -230,8 +356,14 @@ export class Game {
     }
   }
 
+  private removeProjectile(projectile: Projectile): void {
+    this.projectiles.splice(this.projectiles.indexOf(projectile), 1);
+  }
+
   private removeEnemy(enemy: Enemy): void {
-    this.enemies.splice(this.enemies.indexOf(enemy), 1);
+    const index = this.enemies.indexOf(enemy);
+    if (index < 0) return;
+    this.enemies.splice(index, 1);
     const entry = this.spawners.find((s) => s.wave === enemy.wave);
     if (!entry) return;
     entry.remaining--;

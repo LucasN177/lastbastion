@@ -1,7 +1,12 @@
 import type { Point } from './path';
 
-export type EnemyTypeId = 'tribesman' | 'wolf' | 'brute';
-export type TowerTypeId = 'slingshot' | 'spear';
+export type EnemyTypeId = 'tribesman' | 'wolf' | 'brute' | 'shieldbearer' | 'rats' | 'mammoth';
+export type TowerTypeId = 'slingshot' | 'spear' | 'fire';
+
+/** Stich (pierce), Wucht (blunt), Feuer (fire). Later eras add explosive and energy. */
+export type DamageType = 'pierce' | 'blunt' | 'fire';
+
+export type TargetPriority = 'first' | 'last' | 'strongest' | 'nearest';
 
 export interface EnemyType {
   id: EnemyTypeId;
@@ -13,20 +18,32 @@ export interface EnemyType {
   reward: number;
   /** Base HP lost when it reaches the end of the path. */
   baseDamage: number;
+  /** Damage multipliers per damage type; missing entries mean 1. */
+  resist?: Partial<Record<DamageType, number>>;
   radius: number;
   color: number;
+  boss?: boolean;
 }
 
-export interface TowerType {
-  id: TowerTypeId;
-  name: string;
+export interface TowerLevel {
+  /** Build cost for level 1, upgrade cost for every level after that. */
   cost: number;
   damage: number;
   range: number;
   /** Seconds between shots. */
   cooldown: number;
+  /** Radius of area damage around the impact; 0 or missing = single target. */
+  splash?: number;
+}
+
+export interface TowerType {
+  id: TowerTypeId;
+  name: string;
+  damageType: DamageType;
   projectileSpeed: number;
   color: number;
+  /** At least one level; index 0 is the freshly built tower. */
+  levels: TowerLevel[];
 }
 
 export interface SpawnGroup {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Game, TICK } from '../core/game';
+import { buildCost, Game, TICK, upgradeCost } from '../core/game';
 import { Path } from '../core/path';
 import type { TowerTypeId } from '../core/types';
 import { ENEMIES } from './enemies';
@@ -9,20 +9,65 @@ import { TOWERS } from './towers';
 
 const catalog = { enemies: ENEMIES, towers: TOWERS };
 
-/** Plays the level headlessly: build whatever is affordable, start waves as soon as allowed. */
-function autoplay(plan: [string, TowerTypeId][]): Game {
+type Action = [slot: string, tower: TowerTypeId] | [slot: string, 'upgrade'];
+
+/**
+ * Plays the level headlessly: performs the actions in order as soon as they are
+ * affordable and starts each wave once the previous one is cleared.
+ */
+export function autoplay(actions: Action[]): Game {
   const game = new Game(LEVEL_1, catalog);
-  const queue = [...plan];
-  for (let t = 0; t < 600 && !game.isOver; t += TICK) {
-    while (queue.length > 0 && game.coins >= TOWERS[queue[0]![1]].cost) {
-      const [slot, tower] = queue.shift()!;
-      game.build(slot, tower);
+  const queue = [...actions];
+  for (let t = 0; t < 1200 && !game.isOver; t += TICK) {
+    while (queue.length > 0) {
+      const [slot, what] = queue[0]!;
+      const tower = game.towerAt(slot);
+      const cost = what === 'upgrade' ? (tower ? upgradeCost(tower) : undefined) : buildCost(TOWERS[what]);
+      if (cost === undefined || game.coins < cost) break;
+      if (what === 'upgrade') game.upgrade(slot);
+      else game.build(slot, what);
+      queue.shift();
     }
     if (game.canStartWave && game.enemies.length === 0) game.startNextWave();
     game.update();
   }
   return game;
 }
+
+export const WEAK_BUILD: Action[] = [
+  ['s3', 'slingshot'],
+  ['s4', 'slingshot'],
+  ['s6', 'spear'],
+  ['s8', 'spear'],
+  ['s1', 'slingshot'],
+  ['s9', 'spear'],
+];
+
+export const STRONG_BUILD: Action[] = [
+  ['s3', 'slingshot'],
+  ['s4', 'slingshot'],
+  ['s6', 'spear'],
+  ['s1', 'slingshot'],
+  ['s3', 'upgrade'],
+  ['s4', 'upgrade'],
+  ['s8', 'fire'],
+  ['s6', 'upgrade'],
+  ['s9', 'spear'],
+  ['s7', 'slingshot'],
+  ['s8', 'upgrade'],
+  ['s2', 'spear'],
+  ['s10', 'fire'],
+  ['s3', 'upgrade'],
+  ['s4', 'upgrade'],
+  ['s6', 'upgrade'],
+  ['s9', 'upgrade'],
+  ['s5', 'spear'],
+  ['s8', 'upgrade'],
+  ['s9', 'upgrade'],
+  ['s1', 'upgrade'],
+  ['s7', 'upgrade'],
+  ['s10', 'upgrade'],
+];
 
 describe('level 1', () => {
   const path = new Path(LEVEL_1.path);
@@ -41,29 +86,11 @@ describe('level 1', () => {
     expect(autoplay([]).status).toBe('lost');
   });
 
-  it('is not trivial: four towers are not enough', () => {
-    const game = autoplay([
-      ['s3', 'slingshot'],
-      ['s4', 'slingshot'],
-      ['s6', 'spear'],
-      ['s8', 'spear'],
-    ]);
-    expect(game.status).toBe('lost');
+  it('is not trivial: six un-upgraded towers are not enough', () => {
+    expect(autoplay(WEAK_BUILD).status).toBe('lost');
   });
 
-  it('can be won with a sensible build', () => {
-    const game = autoplay([
-      ['s3', 'slingshot'],
-      ['s4', 'slingshot'],
-      ['s6', 'spear'],
-      ['s1', 'slingshot'],
-      ['s8', 'spear'],
-      ['s7', 'slingshot'],
-      ['s9', 'spear'],
-      ['s2', 'spear'],
-      ['s10', 'slingshot'],
-      ['s5', 'spear'],
-    ]);
-    expect(game.status).toBe('won');
+  it('can be won with upgrades and a mix of damage types', () => {
+    expect(autoplay(STRONG_BUILD).status).toBe('won');
   });
 });

@@ -138,13 +138,20 @@ Jeder Meilenstein endet mit einer spielbaren, auf GitHub Pages deployten Version
   Balancing-Test, der Level 1 automatisch durchspielt (ohne Türme und mit 4 Türmen verloren,
   mit vollem Ausbau gewonnen)
 
-### M2 – Turm-Ausbau und Spielgefühl
-- Türme verbessern (Stufe 1–3) und verkaufen (Teil-Erstattung)
-- Zielprioritäten (erster, letzter, stärkster, nächster)
-- Gegnertypen: schnell, gepanzert, Schwarm, Boss
-- Rüstung/Resistenzen und Schadensarten (Stich, Wucht, Feuer, später Explosion/Energie)
-- Spielgeschwindigkeit 1×/2×, Pause
-- Einfache Effekte (Treffer-Partikel, Schadenszahlen), erste Soundeffekte
+### M2 – Turm-Ausbau und Spielgefühl ✅
+- Türme verbessern (Stufe 1–3) und verkaufen (70 % Erstattung) über ein Turm-Panel
+- Zielprioritäten (erster, letzter, stärkster, nächster), pro Turm umschaltbar
+- Dritter Steinzeit-Turm: Feuerkorb mit Flächenschaden
+- Gegnertypen: Wolf (schnell), Schildträger (gepanzert), Ratten (Schwarm), Mammut (Boss mit Lebensbalken)
+- Schadensarten Stich/Wucht/Feuer mit Resistenzen je Gegner (z. B. Schild: Stich ×0,4, Wucht ×1,25);
+  Schadenszahlen grau = abgeschwächt, orange = Schwachstelle
+- Level 1 auf 8 Wellen erweitert (Rüstung, Schwarm, Bosswelle)
+- Spielgeschwindigkeit 1×/2×, Pause-Menü (Weiter, Ton an/aus, Neustart, Menü),
+  automatische Pause, wenn die App in den Hintergrund geht
+- Effekte: Partikel, Einschlagringe, Schadenszahlen (Objekt-Pool)
+- Synthetisierte Soundeffekte per Web Audio (keine Audiodateien, Ton-Einstellung bleibt gespeichert)
+- Tests: Ausbau, Verkauf, Resistenzen, Flächenschaden, alle vier Zielprioritäten; Balancing-Test
+  prüft, dass sechs Türme ohne Ausbau verlieren und ein gemischter Ausbau gewinnt
 
 ### M3 – Kampagne, Basis-Ausbau und Speicherstand
 - Level-Auswahl mit mehreren Karten, Sterne-Bewertung (Basis-HP am Ende)

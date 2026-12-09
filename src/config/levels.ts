@@ -32,18 +32,26 @@ export const LEVEL_1: LevelDefinition = {
     { groups: [{ enemy: 'tribesman', count: 6, interval: 1.4 }] },
     { groups: [{ enemy: 'tribesman', count: 8, interval: 1.1 }, { enemy: 'wolf', count: 4, interval: 0.9, delay: 6 }] },
     { groups: [{ enemy: 'wolf', count: 12, interval: 0.6 }] },
-    { groups: [{ enemy: 'tribesman', count: 12, interval: 0.8 }, { enemy: 'wolf', count: 8, interval: 0.5, delay: 4 }] },
-    {
-      groups: [
-        { enemy: 'tribesman', count: 18, interval: 0.6 },
-        { enemy: 'brute', count: 3, interval: 3, delay: 3 },
-      ],
-    },
+    // Armour: shields shrug off spears, stones crush them.
+    { groups: [{ enemy: 'shieldbearer', count: 8, interval: 1.3 }, { enemy: 'tribesman', count: 6, interval: 0.9, delay: 2 }] },
+    // Swarm: many weak rats, area damage shines.
+    { groups: [{ enemy: 'rats', count: 30, interval: 0.2 }, { enemy: 'tribesman', count: 8, interval: 0.8, delay: 3 }] },
+    { groups: [{ enemy: 'tribesman', count: 18, interval: 0.6 }, { enemy: 'brute', count: 3, interval: 3, delay: 3 }] },
     {
       groups: [
         { enemy: 'wolf', count: 18, interval: 0.4 },
-        { enemy: 'tribesman', count: 18, interval: 0.6, delay: 2 },
-        { enemy: 'brute', count: 5, interval: 2.5, delay: 5 },
+        { enemy: 'shieldbearer', count: 10, interval: 0.9, delay: 2 },
+        { enemy: 'rats', count: 40, interval: 0.15, delay: 8 },
+        { enemy: 'brute', count: 4, interval: 2.5, delay: 5 },
+      ],
+    },
+    // Boss wave.
+    {
+      groups: [
+        { enemy: 'tribesman', count: 20, interval: 0.7 },
+        { enemy: 'shieldbearer', count: 10, interval: 1, delay: 4 },
+        { enemy: 'mammoth', count: 1, interval: 1, delay: 6 },
+        { enemy: 'rats', count: 30, interval: 0.2, delay: 10 },
       ],
     },
   ],

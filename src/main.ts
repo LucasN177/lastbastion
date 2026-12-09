@@ -4,6 +4,7 @@ import { BootScene } from './scenes/BootScene';
 import { GameScene } from './scenes/GameScene';
 import { MenuScene } from './scenes/MenuScene';
 import { registerPwa } from './pwa';
+import { sfx } from './audio/sfx';
 
 const game = new Phaser.Game({
   type: Phaser.AUTO,
@@ -20,6 +21,9 @@ const game = new Phaser.Game({
 });
 
 registerPwa();
+
+// Browsers only allow audio after a user gesture; resume it on every tap (iOS may suspend it again).
+window.addEventListener('pointerdown', () => sfx.unlock(), { capture: true });
 
 // Handy for debugging in the browser console during development.
 if (import.meta.env.DEV) Object.assign(window, { game });

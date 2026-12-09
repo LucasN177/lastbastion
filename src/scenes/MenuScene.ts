@@ -22,10 +22,18 @@ export class MenuScene extends Phaser.Scene {
         color: COLORS.text,
       })
       .setOrigin(0.5);
+    this.add
+      .text(cx, GAME_HEIGHT * 0.24 + 118, 'by Lucas Nagelsmann', {
+        fontFamily: FONT_SERIF,
+        fontSize: '22px',
+        fontStyle: 'italic',
+        color: COLORS.textMuted,
+      })
+      .setOrigin(0.5);
 
     new Button(this, {
       x: cx,
-      y: GAME_HEIGHT * 0.54,
+      y: GAME_HEIGHT * 0.58,
       width: 300,
       height: 84,
       label: 'Spielen',
