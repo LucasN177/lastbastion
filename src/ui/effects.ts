@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { FONT_SANS } from './theme';
+import { css, FONT_SANS, fontPx, SIGNAL, TYPE } from './theme';
 
 interface Particle {
   x: number;
@@ -86,7 +86,7 @@ export class FloatingTexts {
     for (let i = 0; i < size; i++) {
       this.pool.push(
         scene.add
-          .text(0, 0, '', { fontFamily: FONT_SANS, fontSize: '22px', color: '#ffffff', stroke: '#000000', strokeThickness: 4 })
+          .text(0, 0, '', { fontFamily: FONT_SANS, fontSize: fontPx('body'), color: css(SIGNAL.neutral), stroke: css(SIGNAL.shadow), strokeThickness: 4 })
           .setOrigin(0.5)
           .setDepth(depth)
           .setVisible(false),
@@ -94,7 +94,7 @@ export class FloatingTexts {
     }
   }
 
-  show(x: number, y: number, text: string, color: string, fontSize = 22, rise = 36, duration = 700): void {
+  show(x: number, y: number, text: string, color: string, fontSize: number = TYPE.body, rise = 36, duration = 700): void {
     const t = this.pool[this.next]!;
     this.next = (this.next + 1) % this.pool.length;
     this.scene.tweens.killTweensOf(t);

@@ -1,6 +1,8 @@
 import type Phaser from 'phaser';
 import type { Enemy } from '../core/game';
-import type { AbilityId, EnemyTypeId, TowerTypeId } from '../core/types';
+import type { EraId } from '../config/eras';
+import type { AbilityId, BuildingId, DamageType, EnemyTypeId, ProjectileStyle, TowerTypeId } from '../core/types';
+import { SIGNAL } from './theme';
 
 /** Draws a tower icon centred on (x, y). Used on the map and in menus. */
 export function drawTower(g: Phaser.GameObjects.Graphics, id: TowerTypeId, x: number, y: number, scale = 1): void {
@@ -260,5 +262,160 @@ export function drawEnemy(g: Phaser.GameObjects.Graphics, enemy: Enemy): void {
     const ratio = Math.max(0, enemy.hp / enemy.type.hp);
     g.fillStyle(0x000000, 0.7).fillRect(x - w / 2, y - r - 12, w, 6);
     g.fillStyle(ratio > 0.5 ? 0x81c784 : ratio > 0.25 ? 0xffd54f : 0xe57373).fillRect(x - w / 2 + 1, y - r - 11, (w - 2) * ratio, 4);
+  }
+}
+
+/**
+ * Art palette for effects and map details. Material colours belong to the
+ * art, not to the UI tokens; sprites will replace most of them.
+ */
+export const ART = {
+  dust: 0x9b7a4d,
+  pebble: 0x6f6a60,
+  rock: 0x8a8378,
+  ash: 0xd7ccc8,
+  iron: 0x9e9e9e,
+  flame: 0xf28c28,
+  ember: 0xffd54f,
+  soldierDown: 0x90a4ae,
+  baseMarker: 0x5d3a1a,
+} as const;
+
+/** Particle colours of an impact, by damage type. */
+export const IMPACT_COLORS: Record<DamageType, number[]> = {
+  blunt: [0x8a8378, 0xb0a898],
+  pierce: [0xd7c9a8, 0x9c8b6e],
+  fire: [0xffd54f, 0xf28c28, 0xe25822],
+};
+
+/** A projectile in flight, pointing at its target. */
+export function drawProjectile(
+  g: Phaser.GameObjects.Graphics,
+  style: ProjectileStyle,
+  p: { x: number; y: number; tx: number; ty: number },
+): void {
+  const angle = Math.atan2(p.ty - p.y, p.tx - p.x);
+  switch (style) {
+    case 'spear':
+      g.lineStyle(3, 0xd7c9a8).lineBetween(p.x - Math.cos(angle) * 22, p.y - Math.sin(angle) * 22, p.x, p.y);
+      break;
+    case 'fire':
+      g.fillStyle(0xe25822, 0.35).fillCircle(p.x, p.y, 11);
+      g.fillStyle(0xffd54f).fillCircle(p.x, p.y, 6);
+      break;
+    case 'arrow':
+    case 'bolt': {
+      const bolt = style === 'bolt';
+      const length = bolt ? 16 : 20;
+      g.lineStyle(bolt ? 4 : 2, bolt ? 0x5c5c66 : 0xd7c9a8);
+      g.lineBetween(p.x - Math.cos(angle) * length, p.y - Math.sin(angle) * length, p.x, p.y);
+      break;
+    }
+    case 'boulder':
+      g.fillStyle(0x000000, 0.25).fillCircle(p.x + 4, p.y + 6, 9);
+      g.fillStyle(0x7d7468).fillCircle(p.x, p.y, 9);
+      g.fillStyle(0x9c9488).fillCircle(p.x - 3, p.y - 3, 4);
+      break;
+    default:
+      g.fillStyle(0x6f6a60).fillCircle(p.x, p.y, 5);
+  }
+}
+
+/** Stars for stunned and a flame for burning enemies; `now` in seconds animates them. */
+export function drawEnemyStatus(g: Phaser.GameObjects.Graphics, enemy: Enemy, now: number): void {
+  const r = enemy.type.radius;
+  if (enemy.stunLeft > 0) {
+    for (let k = 0; k < 3; k++) {
+      const a = now * 5 + (k * Math.PI * 2) / 3;
+      g.fillStyle(SIGNAL.stun).fillCircle(enemy.x + Math.cos(a) * r * 0.8, enemy.y - r - 6 + Math.sin(a) * 3, 2.5);
+    }
+  }
+  if (enemy.burn) {
+    const flicker = Math.sin(now * 20 + enemy.id) * 3;
+    g.fillStyle(SIGNAL.fire, 0.9).fillTriangle(enemy.x - 6, enemy.y - r * 0.3, enemy.x + 6, enemy.y - r * 0.3, enemy.x, enemy.y - r - 8 - flicker);
+    g.fillStyle(SIGNAL.stun, 0.9).fillTriangle(enemy.x - 3, enemy.y - r * 0.3, enemy.x + 3, enemy.y - r * 0.3, enemy.x, enemy.y - r - flicker);
+  }
+}
+
+/** The iron grid of the portcullis ability, `size` wide, centred on (x, y). */
+export function drawPortcullis(g: Phaser.GameObjects.Graphics, x: number, y: number, size: number): void {
+  g.lineStyle(7, 0x5d5d5d);
+  for (let i = 0; i <= 5; i++) {
+    const offset = -size / 2 + (size / 5) * i;
+    g.lineBetween(x + offset, y - size / 2, x + offset, y + size / 2);
+    g.lineBetween(x - size / 2, y + offset, x + size / 2, y + offset);
+  }
+}
+
+/** The bastion at the end of the route, centred on its gate; looks different in every era. */
+export function drawBase(g: Phaser.GameObjects.Graphics, era: EraId): void {
+  switch (era) {
+    case 'stone':
+      g.fillStyle(0x5d3a1a).fillRect(-55, -50, 110, 90);
+      g.fillStyle(0x8d6236);
+      for (let i = 0; i < 7; i++) g.fillTriangle(-55 + i * 16, -50, -47 + i * 16, -72, -39 + i * 16, -50);
+      g.fillStyle(0x2b1d10).fillRect(-16, 4, 32, 36);
+      g.fillStyle(0xe25822).fillCircle(30, -20, 6);
+      break;
+    case 'bronze':
+      // Mud-brick walls with a flat-roofed tower.
+      g.fillStyle(0xb08850).fillRect(-58, -40, 116, 80);
+      g.fillStyle(0xc9a66b).fillRect(-58, -48, 116, 10);
+      g.fillStyle(0xb08850).fillRect(10, -80, 40, 42);
+      g.fillStyle(0xc9a66b).fillRect(6, -86, 48, 8);
+      g.fillStyle(0x3a2a1c).fillRect(-16, 2, 32, 38).fillRect(24, -70, 12, 14);
+      g.fillStyle(0xcd7f32).fillRect(-30, -30, 10, 10).fillRect(-50, -30, 10, 10);
+      break;
+    default:
+      // Stone keep with battlements and a banner.
+      g.fillStyle(0x6a665e).fillRect(-60, -46, 120, 86);
+      g.fillStyle(0x8f8a80).fillRect(-54, -40, 108, 74);
+      g.fillStyle(0x6a665e);
+      for (let i = 0; i < 6; i++) g.fillRect(-60 + i * 22, -58, 14, 14);
+      g.fillStyle(0x2b1d10).fillRoundedRect(-16, 0, 32, 40, { tl: 16, tr: 16, bl: 0, br: 0 });
+      g.lineStyle(3, 0x4a2f15).lineBetween(40, -58, 40, -96);
+      g.fillStyle(0xb71c1c).fillTriangle(40, -96, 66, -88, 40, -80);
+      break;
+  }
+}
+
+/** Pictures of the bastion buildings (stone-age motifs for now), centred on (x, y). */
+export function drawBuilding(g: Phaser.GameObjects.Graphics, id: BuildingId, x: number, y: number): void {
+  switch (id) {
+    case 'palisade':
+      for (let i = 0; i < 7; i++) {
+        const px = x - 60 + i * 20;
+        g.fillStyle(i % 2 ? 0x8d6236 : 0x7a522c).fillRect(px - 8, y - 30, 16, 60);
+        g.fillTriangle(px - 8, y - 30, px + 8, y - 30, px, y - 46);
+      }
+      g.fillStyle(0x4a2f15).fillRect(x - 70, y - 4, 140, 8);
+      break;
+    case 'smithy':
+      g.fillStyle(0x5d3a1a).fillRect(x - 60, y + 14, 120, 20);
+      g.fillStyle(0x6f6a60).fillRect(x - 40, y - 10, 80, 26);
+      g.fillStyle(0x8a8378).fillTriangle(x - 40, y - 10, x - 66, y - 10, x - 40, y + 4);
+      g.fillStyle(0xe25822).fillCircle(x + 50, y - 24, 10);
+      g.fillStyle(0xffd54f).fillCircle(x + 50, y - 26, 5);
+      g.lineStyle(6, 0x8d6236).lineBetween(x - 10, y - 46, x + 18, y - 18);
+      g.fillStyle(0x6f6a60).fillRect(x - 22, y - 56, 24, 14);
+      break;
+    case 'barracks':
+      // Hide tents around a fire.
+      for (const dx of [-44, 44]) {
+        g.fillStyle(0x6d4c2a).fillTriangle(x + dx - 28, y + 30, x + dx + 28, y + 30, x + dx, y - 22);
+        g.fillStyle(0x2b1d10).fillTriangle(x + dx - 7, y + 30, x + dx + 7, y + 30, x + dx, y + 12);
+      }
+      g.fillStyle(0x5d3a1a).fillRect(x - 12, y + 24, 24, 6);
+      g.fillStyle(0xe25822).fillTriangle(x - 9, y + 24, x + 9, y + 24, x, y + 4);
+      g.fillStyle(0xffd54f).fillTriangle(x - 4, y + 24, x + 4, y + 24, x, y + 12);
+      g.lineStyle(3, 0x5d3a1a).lineBetween(x - 4, y - 40, x - 4, y - 10);
+      g.fillStyle(0x1e88e5).fillTriangle(x - 4, y - 40, x + 18, y - 34, x - 4, y - 28);
+      break;
+    case 'market':
+      g.fillStyle(0xb8862b).fillTriangle(x - 64, y - 4, x + 64, y - 4, x, y - 50);
+      g.fillStyle(0x8d6236).fillRect(x - 54, y - 4, 8, 40).fillRect(x + 46, y - 4, 8, 40);
+      g.fillStyle(0x5d3a1a).fillRect(x - 50, y + 18, 100, 16);
+      g.fillStyle(0xf0c674).fillCircle(x - 20, y + 12, 7).fillCircle(x, y + 10, 7).fillCircle(x + 20, y + 12, 7);
+      break;
   }
 }

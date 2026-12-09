@@ -54,7 +54,10 @@ statt eigene Zahlen zu erfinden.
 
 ## 3. Farben
 
-Farben sind **Tokens**, nie Hex-Werte in Szenen. Es gibt zwei Gruppen.
+Farben sind **Tokens** aus `src/ui/theme.ts`, nie Hex-Werte in Szenen. Es gibt drei Gruppen:
+Theme-Tokens (`UI`), Signalfarben (`SIGNAL`) und die Kunst-Palette in `src/ui/draw.ts`
+(`ART`, `IMPACT_COLORS` und die Materialfarben der Zeichnungen). Text braucht CSS-Notation:
+`css(UI.accent)`, `css(SCRIM, 0.67)`.
 
 ### 3.1 Theme-Tokens (wechseln je Zeitalter)
 
@@ -65,9 +68,11 @@ Farben sind **Tokens**, nie Hex-Werte in Szenen. Es gibt zwei Gruppen.
 | `panelRaised` | gedrückter Knopf, Hover, Auswahl |
 | `border` | Linien, Verbindungen, inaktive Rahmen |
 | `accent` | Rahmen aktiver Elemente, Fokus |
+| `accentDim` | Rahmen von Elementen, die noch nicht bereit sind |
 | `textAccent` | Titel, hervorgehobene Werte |
 | `text` | Fließtext |
 | `textMuted` | Erklärungen, Nebeninfos |
+| `fontTitle` | Titelschrift der Ära |
 
 Kontrast: `text` auf `panel` mindestens 7:1, `textMuted` und `textAccent` auf `panel`
 mindestens 4,5:1. Jedes neue Theme wird darauf geprüft.
@@ -79,13 +84,23 @@ mindestens 4,5:1. Jedes neue Theme wird darauf geprüft.
 | `danger` | `#e57373` | Fehler, Leben verloren, „geht nicht“ |
 | `success` | `#81c784` | erledigt, erforscht, gewonnen |
 | `coin` | `#f0c674` | Coins, Belohnungen |
-| `hp` | `#e57373` | Herz, Lebensbalken |
+| `coinEdge` | `#b8862b` | Rand der Münze |
+| `hp` | `#e57373` | Herz, Treffer auf die Basis |
+| `bossBar` | `#c62828` | Lebensbalken des Bosses |
 | `team` | `#64b5f6` | eigene Truppen, Sammelpunkt; **Gegner tragen nie Blau** |
-| `blunt` | `#bdbdbd` | Schadensart Wucht |
-| `pierce` | `#fff3e0` | Schadensart Stich |
-| `fire` | `#f28c28` | Schadensart Feuer, Brand |
+| `fire` | `#f28c28` | Brand |
 | `stun` | `#ffd54f` | betäubt |
-| `resisted` / `weak` | grau / orange | Schadenszahl bei Resistenz / Schwäche |
+| `target` | `#f28c28` | Wirkradius beim Zielen einer Fähigkeit |
+| `resisted` / `weak` / `neutral` | `#9e9e9e` / `#ffb74d` / `#ffffff` | Schadenszahl bei Resistenz / Schwäche / normal |
+| `highlight` | `#ffffff` | Auswahl und Reichweite auf der Karte |
+| `shadow` | `#000000` | Schatten, Konturen von Text |
+| `SCRIM` | `#000000` | Abdunkeln hinter Hinweisen und Overlays (mit Deckkraft) |
+
+Die Schadensarten selbst zeigen sich über Symbole und die Partikelfarben in `IMPACT_COLORS`
+(Wucht Steingrau, Stich Holz/Knochen, Feuer Gelb–Orange–Rot).
+
+`index.html` (Ladebildschirm, PWA-Farbe) nutzt `bg` der Steinzeit als festen Wert, weil er vor
+dem Spielcode geladen wird.
 
 ### 3.3 UI-Themes je Zeitalter
 
@@ -137,7 +152,7 @@ Zeilen: höchstens 2 Zeilen in Knöpfen, 3 in Karten. Längerer Text gehört nic
 | Größe | Höhe | Verwendung |
 |---|---|---|
 | L | 84 | Hauptaktionen, Kauf-Knöpfe, Pausenmenü |
-| M | 64 | Navigation in der Kopfzeile, Seitenpfeile |
+| M | 64 | Navigation in der Kopfzeile, Seitenpfeile, Knöpfe in kleinen Karten (Forschung) |
 | S | 56 | nur im HUD |
 | Panel-Knopf | Höhe des Panels | Großer Einstieg neben einem Panel (z. B. „Forschung ›“) |
 
@@ -291,15 +306,17 @@ Stand: Meilenstein M6. Diese Punkte gleichen Code und Dokument an.
 
 | Thema | Heute | Ziel |
 |---|---|---|
-| UI-Theme | ein Theme (Steinzeit-Look) für alle Zeitalter | Theme je Ära (3.3) |
-| Farben im Code | ca. 60 Hex-Werte direkt in Szenen und `draw.ts` | Tokens aus `theme.ts` |
-| Schriftgrößen | 15 verschiedene (16–80) | 7 Stufen (Abschnitt 4) |
-| Knopfhöhen | 6 verschiedene (54–116) | L / M / S / Panel-Knopf |
-| Lesetext | teils 16–17 px | mindestens 18 px |
+| UI-Theme | ein Theme (Steinzeit-Look) für alle Zeitalter; `applyUiTheme` ist vorbereitet | Theme je Ära (3.3) |
 | Gebäudebilder | immer Steinzeit-Motiv | Bild je Ära |
 | Karten späterer Ären | Platzhalter-Theme `GREEN` | eigenes `EraTheme` |
 | Titelschrift | Georgia für alles | Titelschrift je Ära |
 
-Vorgeschlagene Reihenfolge der Umsetzung: (1) Tokens und Schriftstufen in `theme.ts`, Szenen
-darauf umstellen, ohne sichtbare Änderung der Steinzeit; (2) Ära-Themes für Bronzezeit und
-Mittelalter, Theme-Wahl nach 3.3; (3) Gebäudebilder je Ära; (4) Sprites nach 7.5.
+**Erledigt (Schritt 1):** Tokens, Schriftstufen und Knopfgrößen in `theme.ts`; alle Szenen nutzen
+sie, Szenen enthalten keine Hex-Werte und keine eigenen Schriftgrößen mehr. Zeichnungen der
+Basis, Gebäude, Geschosse und Statussymbole liegen in `draw.ts`. Sichtbar geändert haben sich
+nur die angeglichenen Schriftgrößen (z. B. Lesetext 16–17 → 18, Ergebnistitel 64/44 → 52) und
+die etwas breiteren Karten im Baumenü.
+
+Nächste Schritte: (2) Ära-Themes für Bronzezeit und
+Mittelalter mit `applyUiTheme` beim Szenenstart, Theme-Wahl nach 3.3; (3) Gebäudebilder je Ära;
+(4) Sprites nach 7.5.

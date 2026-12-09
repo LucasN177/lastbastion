@@ -1,20 +1,120 @@
+/**
+ * Design tokens, see docs/DESIGN.md. Scenes take colours, type sizes and
+ * button sizes from here and never use their own values.
+ */
+
 export const FONT_SERIF = 'Georgia, "Times New Roman", serif';
 export const FONT_SANS = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
 
-export const COLORS = {
-  background: 0x14110f,
+// --- Era theme ----------------------------------------------------------------
+
+/** UI tokens that change with the era (docs/DESIGN.md, 3.1 and 3.3). */
+export interface UiTheme {
+  /** Menu background. */
+  bg: number;
+  /** Cards, popups, HUD. */
+  panel: number;
+  /** Pressed button, hover, selection. */
+  panelRaised: number;
+  /** Lines, connections, inactive frames. */
+  border: number;
+  /** Frames of active elements. */
+  accent: number;
+  /** Frames of elements that are not ready yet. */
+  accentDim: number;
+  text: string;
+  textMuted: string;
+  /** Titles and highlighted values. */
+  textAccent: string;
+  /** Font for titles, banners and names. */
+  fontTitle: string;
+}
+
+export const STONE_UI: UiTheme = {
+  bg: 0x14110f,
   panel: 0x2a221c,
-  panelBorder: 0x5c4a38,
-  gold: 0xc8a165,
+  panelRaised: 0x5c4a38,
+  border: 0x5c4a38,
+  accent: 0xc8a165,
+  accentDim: 0x6b5a3a,
   text: '#e8dcc4',
   textMuted: '#a89880',
-  textGold: '#f0c674',
-  danger: '#e57373',
-  grass: 0x4a6b34,
-  grassDark: 0x3f5c2c,
-  path: 0x9b7a4d,
-  pathEdge: 0x6e5534,
+  textAccent: '#f0c674',
+  fontTitle: FONT_SERIF,
 };
+
+/**
+ * The active UI theme. Scenes read it when they build their objects, so a
+ * new theme takes effect with the next scene start.
+ */
+export const UI: UiTheme = { ...STONE_UI };
+
+export function applyUiTheme(theme: UiTheme): void {
+  Object.assign(UI, theme);
+}
+
+// --- Signal colours -----------------------------------------------------------
+
+/** Colours with a fixed meaning, the same in every era (docs/DESIGN.md, 3.2). */
+export const SIGNAL = {
+  danger: 0xe57373,
+  success: 0x81c784,
+  coin: 0xf0c674,
+  coinEdge: 0xb8862b,
+  hp: 0xe57373,
+  bossBar: 0xc62828,
+  /** The player's own troops; enemies never wear blue. */
+  team: 0x64b5f6,
+  fire: 0xf28c28,
+  stun: 0xffd54f,
+  /** Aiming an ability. */
+  target: 0xf28c28,
+  /** Damage numbers: resisted, weak spot, normal. */
+  resisted: 0x9e9e9e,
+  weak: 0xffb74d,
+  neutral: 0xffffff,
+  /** Selection and focus on the map. */
+  highlight: 0xffffff,
+  shadow: 0x000000,
+} as const;
+
+/** Black behind hints and overlays. */
+export const SCRIM = 0x000000;
+
+/** CSS notation of a colour number, for text styles. */
+export function css(color: number, alpha?: number): string {
+  const hex = `#${color.toString(16).padStart(6, '0')}`;
+  return alpha === undefined ? hex : hex + Math.round(alpha * 255).toString(16).padStart(2, '0');
+}
+
+// --- Type and sizes -----------------------------------------------------------
+
+/** The only font sizes (docs/DESIGN.md, 4). */
+export const TYPE = {
+  display: 80,
+  h1: 52,
+  h2: 36,
+  h3: 28,
+  body: 22,
+  small: 18,
+  caption: 15,
+} as const;
+
+export type TypeLevel = keyof typeof TYPE;
+
+export function fontPx(level: TypeLevel): string {
+  return `${TYPE[level]}px`;
+}
+
+/** Button heights (docs/DESIGN.md, 5). Panel buttons take the panel's height. */
+export const BUTTON = {
+  /** Main actions, purchases, pause menu. */
+  L: 84,
+  /** Header navigation and page arrows. */
+  M: 64,
+  /** HUD only. */
+  S: 56,
+} as const;
 
 /**
  * Minimum touch target in game pixels. At FIT scale on a ~6" phone in landscape

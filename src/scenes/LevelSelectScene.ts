@@ -6,7 +6,8 @@ import { hasReachedEra, isLevelUnlocked, type SaveData } from '../core/campaign'
 import type { LevelDefinition } from '../core/types';
 import { loadGame } from '../storage';
 import { Button } from '../ui/Button';
-import { COLORS, FONT_SANS, FONT_SERIF } from '../ui/theme';
+import { ART } from '../ui/draw';
+import { BUTTON, css, FONT_SANS, fontPx, SIGNAL, TYPE, UI } from '../ui/theme';
 import { attachViewport } from '../ui/viewport';
 import { addTitle, CoinLabel, starsText } from '../ui/widgets';
 
@@ -37,24 +38,24 @@ export class LevelSelectScene extends Phaser.Scene {
     const era = getEra(PAGES[this.page]!);
     const title = addTitle(this, GAME_WIDTH / 2, 70, era.name);
 
-    const back = new Button(this, { x: 0, y: 70, width: 150, height: 64, label: '‹ Menü', onPress: () => this.scene.start('Menu') });
+    const back = new Button(this, { x: 0, y: 70, width: 150, height: BUTTON.M, label: '‹ Menü', onPress: () => this.scene.start('Menu') });
     const coins = new CoinLabel(this, 0, 70).setAmount(save.coins);
     const previous = new Button(this, {
       x: GAME_WIDTH / 2 - 250,
       y: 70,
       width: 84,
-      height: 64,
+      height: BUTTON.M,
       label: '‹',
-      fontSize: 36,
+      fontSize: TYPE.h2,
       onPress: () => this.scene.restart({ era: PAGES[this.page - 1] }),
     }).setEnabled(this.page > 0);
     const next = new Button(this, {
       x: GAME_WIDTH / 2 + 250,
       y: 70,
       width: 84,
-      height: 64,
+      height: BUTTON.M,
       label: '›',
-      fontSize: 36,
+      fontSize: TYPE.h2,
       onPress: () => this.scene.restart({ era: PAGES[this.page + 1] }),
     }).setEnabled(this.page < PAGES.length - 1);
 
@@ -69,9 +70,9 @@ export class LevelSelectScene extends Phaser.Scene {
       x: GAME_WIDTH / 2,
       y: 625,
       width: 340,
-      height: 84,
+      height: BUTTON.L,
       label: 'Bastion ausbauen',
-      fontSize: 30,
+      fontSize: TYPE.h3,
       onPress: () => this.scene.start('Base'),
     });
 
@@ -91,27 +92,27 @@ export class LevelSelectScene extends Phaser.Scene {
     const progress = save.levels[level.id];
     const card = this.add.container(x, y).setAlpha(unlocked ? 1 : 0.55);
 
-    const bg = this.add.rectangle(0, 0, CARD_W, CARD_H, COLORS.panel, 0.96).setStrokeStyle(3, COLORS.gold);
+    const bg = this.add.rectangle(0, 0, CARD_W, CARD_H, UI.panel, 0.96).setStrokeStyle(3, UI.accent);
     const preview = this.add.graphics();
     drawPathPreview(preview, level.path, CARD_W - 40, 130, -CARD_H / 2 + 20, theme);
     const number = this.add
-      .text(0, 12, `Level ${index + 1}`, { fontFamily: FONT_SANS, fontSize: '20px', color: COLORS.textMuted })
+      .text(0, 12, `Level ${index + 1}`, { fontFamily: FONT_SANS, fontSize: fontPx('body'), color: UI.textMuted })
       .setOrigin(0.5);
-    const name = this.add.text(0, 46, level.name, { fontFamily: FONT_SERIF, fontSize: '32px', color: COLORS.text }).setOrigin(0.5);
+    const name = this.add.text(0, 46, level.name, { fontFamily: UI.fontTitle, fontSize: fontPx('h3'), color: UI.text }).setOrigin(0.5);
     const stars = this.add
-      .text(0, 92, starsText(progress?.stars ?? 0), { fontFamily: FONT_SANS, fontSize: '36px', color: COLORS.textGold })
+      .text(0, 92, starsText(progress?.stars ?? 0), { fontFamily: FONT_SANS, fontSize: fontPx('h2'), color: UI.textAccent })
       .setOrigin(0.5);
     let info = `${level.waves.length} Wellen · Belohnung ${level.reward}`;
     if (!hasReachedEra(save, level.era)) info = `Erst ab ${getEra(level.era).name}`;
     else if (!unlocked) info = `Gewinne zuerst „${LEVELS[index - 1]!.name}“`;
     const detail = this.add
-      .text(0, 138, info, { fontFamily: FONT_SANS, fontSize: '19px', color: unlocked ? COLORS.text : COLORS.danger })
+      .text(0, 138, info, { fontFamily: FONT_SANS, fontSize: fontPx('small'), color: unlocked ? UI.text : css(SIGNAL.danger) })
       .setOrigin(0.5);
     const hit = this.add.zone(0, 0, CARD_W, CARD_H).setInteractive({ useHandCursor: unlocked });
-    hit.on('pointerdown', () => bg.setFillStyle(unlocked ? COLORS.panelBorder : COLORS.panel));
-    hit.on('pointerout', () => bg.setFillStyle(COLORS.panel));
+    hit.on('pointerdown', () => bg.setFillStyle(unlocked ? UI.panelRaised : UI.panel));
+    hit.on('pointerout', () => bg.setFillStyle(UI.panel));
     hit.on('pointerup', () => {
-      bg.setFillStyle(COLORS.panel);
+      bg.setFillStyle(UI.panel);
       if (unlocked) this.scene.start('Game', { levelIndex: index });
     });
     card.add([bg, preview, number, name, stars, detail, hit]);
@@ -141,5 +142,5 @@ function drawPathPreview(
   });
   g.strokePath();
   const end = path.at(-1)!;
-  g.fillStyle(0x5d3a1a).fillRect(-w / 2 + end.x * scale - 2, top + end.y * scale - 9, 18, 18);
+  g.fillStyle(ART.baseMarker).fillRect(-w / 2 + end.x * scale - 2, top + end.y * scale - 9, 18, 18);
 }
