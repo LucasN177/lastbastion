@@ -32,7 +32,8 @@ describe('campaign simulation', () => {
   it('can be finished without research, just slower', () => {
     const plain = simulateCampaign(120, { abilities: true, research: false });
     expect(plain.finished).toBe(true);
-  });
+    // Plays the whole campaign again, up to 120 levels: several seconds on a slow CI runner.
+  }, 30_000);
 
   it('uses the research tree', () => {
     expect(run.save.research.length).toBeGreaterThanOrEqual(6);
