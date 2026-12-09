@@ -2,16 +2,103 @@
 <html lang="de">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#14110f" />
+    <meta name="description" content="Tower Defense durch die Zeitalter – von der Steinzeit bis in die Zukunft." />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Last Bastion" />
     <title>Last Bastion</title>
     <style>
-      html, body { margin: 0; height: 100%; background: #14110f; }
-      #game { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: #14110f;
+        overflow: hidden;
+        overscroll-behavior: none;
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-touch-callout: none;
+        -webkit-tap-highlight-color: transparent;
+      }
+      #game {
+        box-sizing: border-box;
+        width: 100%;
+        height: 100%;
+        padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+          env(safe-area-inset-left);
+      }
+      #rotate {
+        display: none;
+        position: fixed;
+        inset: 0;
+        z-index: 10;
+        background: #14110f;
+        color: #e8dcc4;
+        font: 22px Georgia, serif;
+        text-align: center;
+        align-items: center;
+        justify-content: center;
+        flex-direction: column;
+        gap: 16px;
+      }
+      #rotate svg {
+        width: 72px;
+        animation: turn 2s ease-in-out infinite;
+      }
+      @keyframes turn {
+        50% {
+          transform: rotate(-90deg);
+        }
+      }
+      @media (orientation: portrait) and (pointer: coarse) {
+        #rotate {
+          display: flex;
+        }
+      }
+      .lb-banner {
+        position: fixed;
+        left: 50%;
+        bottom: calc(16px + env(safe-area-inset-bottom));
+        transform: translateX(-50%);
+        z-index: 20;
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        padding: 10px 12px 10px 20px;
+        background: #2a221c;
+        border: 2px solid #c8a165;
+        border-radius: 8px;
+        color: #e8dcc4;
+        font: 16px system-ui, sans-serif;
+      }
+      .lb-banner button {
+        min-height: 44px;
+        min-width: 44px;
+        padding: 0 16px;
+        border: 0;
+        border-radius: 6px;
+        background: #c8a165;
+        color: #14110f;
+        font: bold 16px system-ui, sans-serif;
+      }
     </style>
   </head>
   <body>
     <div id="game"></div>
+    <div id="rotate" role="alert">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#c8a165" stroke-width="1.5">
+        <rect x="6" y="2" width="12" height="20" rx="2" />
+        <line x1="10" y1="18.5" x2="14" y2="18.5" />
+      </svg>
+      Bitte Gerät ins Querformat drehen
+    </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

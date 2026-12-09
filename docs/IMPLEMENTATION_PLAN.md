@@ -121,16 +121,22 @@ Jeder Meilenstein endet mit einer spielbaren, auf GitHub Pages deployten Version
 - Deploy-Workflow auf GitHub Pages für `main`
 - Platzhalter-Titelbildschirm
 
-### M1 – Spielbarer Prototyp (ein Level, ein Zeitalter)
-- PWA-Grundgerüst: Manifest, Icons, Service Worker, Update-Hinweis, Querformat-Hinweis
-- Touch-taugliche Bedienung (Bauplatz antippen → Turmauswahl), getestet auf Handy und Tablet
-- Kachelkarte mit festem Pfad (Start → Basis), Bauplätze neben dem Pfad
+### M1 – Spielbarer Prototyp (ein Level, ein Zeitalter) ✅
+- PWA-Grundgerüst: Manifest, Icons (aus `public/icon.svg` generiert), Service Worker, Update-Hinweis,
+  Querformat-Hinweis
+- Touch-taugliche Bedienung (Bauplatz antippen → Turmauswahl), im Browser in Handy-Größe geprüft;
+  **offen:** Test auf echten Geräten und Lighthouse-Prüfung
+- Karte mit festem Pfad (Start → Basis), 10 Bauplätze neben dem Pfad
 - Gegner laufen den Pfad entlang (Wegpunkte), Basis hat Lebenspunkte
-- 2 Türme der Steinzeit (Steinschleuder: Einzelziel; Speerwerfer: Reichweite), Zielauswahl „erster Gegner“
-- Projektile, Schaden, Tod von Gegnern, Coins pro Kill
-- Wellen-Spawner aus Konfiguration, Button „Nächste Welle“
-- HUD: Coins, Lebenspunkte, Wellenzähler; Sieg/Niederlage-Bildschirm
-- Tests: Wellen-Spawner, Schadensberechnung, Coin-Vergabe
+- 2 Türme der Steinzeit (Steinschleuder: schnell, kurze Reichweite; Speerwerfer: stark, weite Reichweite),
+  Zielauswahl „erster Gegner“
+- 3 Gegner: Stammeskrieger, Wolf (schnell), Keulenträger (zäh)
+- Projektile, Schaden, Tod von Gegnern, Coins pro Kill und Bonus pro überstandener Welle
+- 6 Wellen aus Konfiguration, Button „Nächste Welle“
+- HUD: Coins, Lebenspunkte, Wellenzähler; Sieg/Niederlage-Bildschirm mit „Nochmal“/„Menü“
+- Tests: Pfad, Wellen-Spawner, Bauen, Kampf, Belohnungen, Sieg/Niederlage sowie ein
+  Balancing-Test, der Level 1 automatisch durchspielt (ohne Türme und mit 4 Türmen verloren,
+  mit vollem Ausbau gewonnen)
 
 ### M2 – Turm-Ausbau und Spielgefühl
 - Türme verbessern (Stufe 1–3) und verkaufen (Teil-Erstattung)
