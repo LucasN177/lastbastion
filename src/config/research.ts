@@ -190,4 +190,130 @@ export const RESEARCH: readonly ResearchDefinition[] = [
       m.abilityCooldown -= 0.15;
     },
   },
+
+  // --- Age of gunpowder ---
+  {
+    id: 'grapeshot',
+    era: 'gunpowder',
+    name: 'Kartätschen',
+    description: '+20 % Wucht-Schaden',
+    cost: 900,
+    requires: [],
+    row: 0,
+    column: 0,
+    apply: (m) => void (m.typeDamage.blunt += 0.2),
+  },
+  {
+    id: 'rifling',
+    era: 'gunpowder',
+    name: 'Gezogene Läufe',
+    description: '+20 % Stich-Schaden',
+    cost: 900,
+    requires: [],
+    row: 0,
+    column: 1,
+    apply: (m) => void (m.typeDamage.pierce += 0.2),
+  },
+  {
+    id: 'incendiaryShot',
+    era: 'gunpowder',
+    name: 'Glühende Kugeln',
+    description: '+20 % Feuer-Schaden',
+    cost: 900,
+    requires: [],
+    row: 0,
+    column: 2,
+    apply: (m) => void (m.typeDamage.fire += 0.2),
+  },
+  {
+    id: 'pikeSquares',
+    era: 'gunpowder',
+    name: 'Gevierthaufen',
+    description: 'Soldaten: +25 % Leben und Schaden',
+    cost: 1300,
+    requires: ['rifling'],
+    row: 1,
+    column: 1,
+    apply: (m) => {
+      m.troopHp += 0.25;
+      m.troopDamage += 0.25;
+    },
+  },
+  {
+    id: 'powderMills',
+    era: 'gunpowder',
+    name: 'Pulvermühlen',
+    description: 'Fähigkeiten: +25 % Wirkung, 15 % schneller bereit',
+    cost: 1300,
+    requires: ['incendiaryShot'],
+    row: 1,
+    column: 2,
+    apply: (m) => {
+      m.abilityPower += 0.25;
+      m.abilityCooldown -= 0.15;
+    },
+  },
+
+  // --- Industrialisation ---
+  {
+    id: 'steelShells',
+    era: 'industrial',
+    name: 'Stahlgranaten',
+    description: '+20 % Wucht-Schaden',
+    cost: 1600,
+    requires: [],
+    row: 0,
+    column: 0,
+    apply: (m) => void (m.typeDamage.blunt += 0.2),
+  },
+  {
+    id: 'precisionBarrels',
+    era: 'industrial',
+    name: 'Präzisionsläufe',
+    description: '+20 % Stich-Schaden',
+    cost: 1600,
+    requires: [],
+    row: 0,
+    column: 1,
+    apply: (m) => void (m.typeDamage.pierce += 0.2),
+  },
+  {
+    id: 'telegraph',
+    era: 'industrial',
+    name: 'Telegrafie',
+    description: '+10 % Reichweite aller Türme',
+    cost: 1600,
+    requires: [],
+    row: 0,
+    column: 2,
+    apply: (m) => void (m.range += 0.1),
+  },
+  {
+    id: 'trenches',
+    era: 'industrial',
+    name: 'Stellungskrieg',
+    description: 'Soldaten: +30 % Leben und Schaden',
+    cost: 2300,
+    requires: ['precisionBarrels'],
+    row: 1,
+    column: 1,
+    apply: (m) => {
+      m.troopHp += 0.3;
+      m.troopDamage += 0.3;
+    },
+  },
+  {
+    id: 'timeFuzes',
+    era: 'industrial',
+    name: 'Zeitzünder',
+    description: 'Fähigkeiten: +25 % Wirkung, 15 % schneller bereit',
+    cost: 2300,
+    requires: ['telegraph'],
+    row: 1,
+    column: 2,
+    apply: (m) => {
+      m.abilityPower += 0.25;
+      m.abilityCooldown -= 0.15;
+    },
+  },
 ];

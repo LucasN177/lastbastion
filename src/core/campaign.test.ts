@@ -186,7 +186,8 @@ describe('eras', () => {
     expect(upgradeBuilding(save, BUILDINGS.palisade)).toEqual({ ok: true });
     expect(buildingName(BUILDINGS.palisade, 'stone')).toBe('Palisade');
     expect(buildingName(BUILDINGS.palisade, 'bronze')).toBe('Lehmmauer');
-    expect(buildingName(BUILDINGS.palisade, 'future')).toBe('Steinmauer');
+    expect(buildingName(BUILDINGS.palisade, 'medieval')).toBe('Steinmauer');
+    expect(buildingName(BUILDINGS.palisade, 'future')).toBe('Festungsring');
   });
 
   it('repairs an unknown era in a save', () => {

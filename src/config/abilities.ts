@@ -35,6 +35,28 @@ export const ABILITIES: Record<AbilityId, AbilityDefinition> = {
     damageType: 'blunt',
     stun: 2.5,
   },
+  powderKeg: {
+    id: 'powderKeg',
+    name: 'Pulverfass',
+    description: 'Ein Fass Schwarzpulver explodiert und setzt das Gebiet in Brand.',
+    era: 'gunpowder',
+    cooldown: 45,
+    radius: 105,
+    damage: 280,
+    damageType: 'fire',
+    burn: { dps: 70, duration: 4 },
+  },
+  shrapnel: {
+    id: 'shrapnel',
+    name: 'Schrapnell',
+    description: 'Eine Granate platzt über dem Weg und überschüttet alle Gegner mit Splittern.',
+    era: 'industrial',
+    cooldown: 45,
+    radius: 125,
+    damage: 900,
+    damageType: 'pierce',
+    stun: 0.8,
+  },
 };
 
-export const ABILITY_ORDER: readonly AbilityId[] = ['rockfall', 'fireArrows', 'portcullis'];
+export const ABILITY_ORDER: readonly AbilityId[] = ['rockfall', 'fireArrows', 'portcullis', 'powderKeg', 'shrapnel'];

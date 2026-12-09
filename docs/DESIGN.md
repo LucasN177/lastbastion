@@ -104,8 +104,8 @@ dem Spielcode geladen wird.
 
 ### 3.3 UI-Themes je Zeitalter
 
-Steinzeit, Bronzezeit und Mittelalter sind umgesetzt (`STONE_UI`, `BRONZE_UI`, `MEDIEVAL_UI`
-in `theme.ts`). Für die übrigen Zeitalter sind es Vorschläge. Bis sie umgesetzt sind, nutzen
+Steinzeit bis Industrialisierung sind umgesetzt (`STONE_UI`, `BRONZE_UI`, `MEDIEVAL_UI`,
+`GUNPOWDER_UI`, `INDUSTRIAL_UI` in `theme.ts`). Für die übrigen Zeitalter sind es Vorschläge. Bis sie umgesetzt sind, nutzen
 sie das Theme der letzten früheren Ära. `theme.test.ts` prüft jedes Theme auf die
 Kontrastregeln aus 3.1.
 
@@ -128,6 +128,8 @@ zeichnet:
 | Steinzeit | `notched` | eingeritzte Kerben nahe den Ecken | 0 |
 | Bronzezeit | `double` | zweite, feine Linie innen | 6 |
 | Mittelalter | `riveted` | Eisenwinkel mit Niete an jeder Ecke | 0 |
+| Schwarzpulver | `double` | Messinglinie innen, Marineblau | 2 |
+| Industrialisierung | `riveted` | Kupferwinkel mit Nieten auf Ruß | 0 |
 
 Kleine Elemente (unter 70 px) bekommen eine leichtere Form des Rahmens, die Kerben fallen dort
 weg. Spätere Ären ergänzen eigene Stile (Industrialisierung genietet, Zukunft abgeschrägt).
@@ -347,9 +349,9 @@ Stand: Meilenstein M6. Diese Punkte gleichen Code und Dokument an.
 
 | Thema | Heute | Ziel |
 |---|---|---|
-| UI-Theme | Steinzeit, Bronzezeit, Mittelalter; spätere Ären erben das Mittelalter | Theme je Ära (3.3) |
-| Gebäudebilder | Steinzeit, Bronzezeit, Mittelalter; spätere Ären erben das Mittelalter | Bild je Ära |
-| Karten späterer Ären | Platzhalter-Theme `GREEN` | eigenes `EraTheme` |
+| UI-Theme | Steinzeit bis Industrialisierung; spätere Ären erben die Industrialisierung | Theme je Ära (3.3) |
+| Gebäudebilder | Steinzeit bis Industrialisierung (2D); die 3D-Bastion nutzt ab Mittelalter dessen Modell | Bild je Ära |
+| Karten späterer Ären | eigenes Theme bis Industrialisierung, danach Platzhalter `GREEN` | eigenes `EraTheme` |
 | Titelschrift | Systemschriften je Ära (Georgia, Palatino, Constantia) | eigene WOFF2-Schrift je Ära |
 
 **Erledigt (Schritt 1):** Tokens, Schriftstufen und Knopfgrößen in `theme.ts`; alle Szenen nutzen

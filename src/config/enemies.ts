@@ -153,4 +153,104 @@ export const ENEMIES: Record<EnemyTypeId, EnemyType> = {
     color: 0x795548,
     boss: true,
   },
+
+  // --- Age of gunpowder ----------------------------------------------------
+  /** Line infantry in coats: no armour left worth mentioning. */
+  musketeer: {
+    id: 'musketeer',
+    name: 'Musketier',
+    hp: 720,
+    speed: 56,
+    reward: 14,
+    baseDamage: 1,
+    resist: { pierce: 0.9 },
+    radius: 15,
+    color: 0x2f4a7a,
+  },
+  /** Breastplate and helmet; the long pikes keep blows at bay. */
+  pikeman: {
+    id: 'pikeman',
+    name: 'Pikenier',
+    hp: 1150,
+    speed: 46,
+    reward: 20,
+    baseDamage: 2,
+    resist: { pierce: 0.6, blunt: 1.15 },
+    radius: 16,
+    color: 0x8d6e4b,
+  },
+  /** Armoured heavy cavalry: fast and hard to stop. */
+  cuirassier: {
+    id: 'cuirassier',
+    name: 'Kürassier',
+    hp: 1250,
+    speed: 112,
+    reward: 30,
+    baseDamage: 2,
+    resist: { pierce: 0.75 },
+    radius: 19,
+    color: 0x37474f,
+  },
+  /** Boss: a giant siege gun dragged to the walls. */
+  bombard: {
+    id: 'bombard',
+    name: 'Bombarde',
+    hp: 32000,
+    speed: 18,
+    reward: 900,
+    baseDamage: 20,
+    resist: { pierce: 0.75, fire: 0.8 },
+    radius: 38,
+    color: 0x4e4e4e,
+    boss: true,
+  },
+
+  // --- Industrialisation ---------------------------------------------------
+  infantry: {
+    id: 'infantry',
+    name: 'Infanterist',
+    hp: 2200,
+    speed: 60,
+    reward: 20,
+    baseDamage: 1,
+    resist: { fire: 0.9 },
+    radius: 15,
+    color: 0x6b6a45,
+  },
+  /** Mounted riflemen: very fast. */
+  dragoon: {
+    id: 'dragoon',
+    name: 'Dragoner',
+    hp: 2900,
+    speed: 122,
+    reward: 36,
+    baseDamage: 2,
+    radius: 19,
+    color: 0x3e2f24,
+  },
+  /** Riveted steel on tracks: bullets bounce off, shells crack it. */
+  steamTank: {
+    id: 'steamTank',
+    name: 'Dampfpanzer',
+    hp: 7200,
+    speed: 32,
+    reward: 85,
+    baseDamage: 8,
+    resist: { pierce: 0.6, fire: 0.7, blunt: 1.2 },
+    radius: 25,
+    color: 0x5d6168,
+  },
+  /** Boss: an airship full of hydrogen, so fire hurts it badly. */
+  zeppelin: {
+    id: 'zeppelin',
+    name: 'Luftschiff',
+    hp: 125000,
+    speed: 17,
+    reward: 1500,
+    baseDamage: 25,
+    resist: { blunt: 0.75, fire: 1.4 },
+    radius: 42,
+    color: 0xb0aca0,
+    boss: true,
+  },
 };

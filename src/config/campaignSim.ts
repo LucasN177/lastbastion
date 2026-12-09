@@ -31,8 +31,10 @@ const MIX: Record<string, readonly TowerTypeId[]> = {
   stone: ['slingshot', 'spear', 'fire', 'slingshot', 'spear'],
   bronze: ['archer', 'catapult', 'archer', 'fire', 'catapult'],
   medieval: ['crossbow', 'trebuchet', 'crossbow', 'archer', 'catapult'],
+  gunpowder: ['musket', 'cannon', 'musket', 'crossbow', 'trebuchet'],
+  industrial: ['gatling', 'howitzer', 'gatling', 'musket', 'cannon'],
 };
-const BARRACKS: Record<string, TowerTypeId> = { stone: 'camp', bronze: 'spearmen', medieval: 'knights' };
+const BARRACKS: Record<string, TowerTypeId> = { stone: 'camp', bronze: 'spearmen', medieval: 'knights', gunpowder: 'landsknechte', industrial: 'riflemen' };
 
 export interface Attempt {
   level: string;
@@ -53,7 +55,7 @@ export interface CampaignRun {
 }
 
 /** Buys the cheapest available upgrade or research until the coins run out. Keeps `reserve` untouched. */
-function shop(save: SaveData, reserve: number): string[] {
+function shop(save: SaveData, reserve: number, research: boolean): string[] {
   const bought: string[] = [];
   for (;;) {
     const offers: { cost: number; name: string; buy: () => void }[] = [];
@@ -61,7 +63,8 @@ function shop(save: SaveData, reserve: number): string[] {
       const cost = buildingUpgradeCost(save, BUILDINGS[id]);
       if (cost !== undefined) offers.push({ cost, name: id, buy: () => upgradeBuilding(save, BUILDINGS[id]) });
     }
-    for (const node of RESEARCH) {
+    // A player who ignores research spends everything on the bastion.
+    for (const node of research ? RESEARCH : []) {
       if (researchState(save, node) === 'available') offers.push({ cost: node.cost, name: node.id, buy: () => buyResearch(save, node) });
     }
     const cheapest = offers.sort((a, b) => a.cost - b.cost)[0];
@@ -83,7 +86,7 @@ function pickLevel(save: SaveData): number {
   return best;
 }
 
-export function simulateCampaign(maxAttempts = 80, options = { abilities: true, research: true }): CampaignRun {
+export function simulateCampaign(maxAttempts = 120, options = { abilities: true, research: true }): CampaignRun {
   const save = newSave();
   const attempts: Attempt[] = [];
   const abilities = Object.values(ABILITIES);
@@ -110,7 +113,7 @@ export function simulateCampaign(maxAttempts = 80, options = { abilities: true, 
     const check = checkEraAdvance(save, LEVELS);
     // Once every level of the era is won, save up for the next era first.
     const reserve = !check.ok && check.reason === 'notEnoughCoins' ? check.era.advanceCost : 0;
-    attempt.bought.push(...shop(save, reserve));
+    attempt.bought.push(...shop(save, reserve, options.research));
   }
   return { attempts, finished: LEVELS.every((l) => isLevelWon(save, l)), save };
 }

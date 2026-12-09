@@ -50,6 +50,8 @@ export class ResearchScene extends Phaser.Scene {
     const era = getEra(PAGES[this.page]!);
     useEraTheme(this, era.id);
     const title = addTitle(this, GAME_WIDTH / 2, 70, `Forschung · ${era.name}`);
+    // Long era names would run under the page arrows.
+    title.setScale(Math.min(1, 540 / title.width));
     const back = new Button(this, { x: 0, y: 70, width: 170, height: BUTTON.M, label: '‹ Bastion', onPress: () => this.scene.start('Base') });
     this.coins = new CoinLabel(this, 0, 70);
     this.particles = new Particles(this, 10);

@@ -89,7 +89,45 @@ export const MEDIEVAL_UI: UiTheme = {
   radius: 0,
 };
 
-const ERA_UI: Partial<Record<EraId, UiTheme>> = { stone: STONE_UI, bronze: BRONZE_UI, medieval: MEDIEVAL_UI };
+/** Navy coats and polished brass. */
+export const GUNPOWDER_UI: UiTheme = {
+  bg: 0x111319,
+  panel: 0x222736,
+  panelRaised: 0x3a4260,
+  border: 0x4a5578,
+  accent: 0xc9a24a,
+  accentDim: 0x6b5a2e,
+  text: '#eee8d8',
+  textMuted: '#aeaa98',
+  textAccent: '#e8c872',
+  fontTitle: '"Bookman Old Style", Garamond, Georgia, serif',
+  frame: 'double',
+  radius: 2,
+};
+
+/** Soot, riveted steel and copper. */
+export const INDUSTRIAL_UI: UiTheme = {
+  bg: 0x121211,
+  panel: 0x262523,
+  panelRaised: 0x42403c,
+  border: 0x5a5650,
+  accent: 0xc8783e,
+  accentDim: 0x6a4228,
+  text: '#ece8e0',
+  textMuted: '#aca79e',
+  textAccent: '#f0b070',
+  fontTitle: 'Rockwell, "Roboto Slab", Georgia, serif',
+  frame: 'riveted',
+  radius: 0,
+};
+
+const ERA_UI: Partial<Record<EraId, UiTheme>> = {
+  stone: STONE_UI,
+  bronze: BRONZE_UI,
+  medieval: MEDIEVAL_UI,
+  gunpowder: GUNPOWDER_UI,
+  industrial: INDUSTRIAL_UI,
+};
 
 /** The UI theme of an era; eras without their own theme use the latest earlier one. */
 export function themeForEra(era: EraId): UiTheme {

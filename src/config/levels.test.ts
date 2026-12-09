@@ -5,7 +5,24 @@ import type { BuildingId, Modifiers, TowerTypeId } from '../core/types';
 import { playGreedy, playScripted, type Action } from './autoplay';
 import { BUILDINGS } from './base';
 import { GAME_HEIGHT, GAME_WIDTH } from './game';
-import { BRONZE_1, BRONZE_2, BRONZE_3, LEVEL_1, LEVEL_2, LEVEL_3, LEVELS, MEDIEVAL_1, MEDIEVAL_2, MEDIEVAL_3 } from './levels';
+import {
+  BRONZE_1,
+  BRONZE_2,
+  BRONZE_3,
+  GUNPOWDER_1,
+  GUNPOWDER_2,
+  GUNPOWDER_3,
+  INDUSTRIAL_1,
+  INDUSTRIAL_2,
+  INDUSTRIAL_3,
+  LEVEL_1,
+  LEVEL_2,
+  LEVEL_3,
+  LEVELS,
+  MEDIEVAL_1,
+  MEDIEVAL_2,
+  MEDIEVAL_3,
+} from './levels';
 import { ABILITIES } from './abilities';
 import { eraIndex, type EraId } from './eras';
 
@@ -55,6 +72,12 @@ const BASE = {
   /** Just reached the middle ages. */
   medievalStart: { palisade: 2, smithy: 2, market: 2 },
   medievalMid: { palisade: 3, smithy: 3, market: 3 },
+  /** Just reached the age of gunpowder. */
+  gunpowderStart: { palisade: 4, smithy: 4, market: 4, barracks: 3 },
+  gunpowderMid: { palisade: 6, smithy: 6, market: 6, barracks: 5 },
+  /** Just reached industrialisation. */
+  industrialStart: { palisade: 5, smithy: 5, market: 5, barracks: 4 },
+  industrialMid: { palisade: 7, smithy: 7, market: 7, barracks: 6 },
 } satisfies Record<string, Partial<Record<BuildingId, number>>>;
 
 /** Tower mixes a player of each era plausibly builds. */
@@ -62,6 +85,8 @@ const MIX = {
   stone: ['slingshot', 'spear', 'fire', 'slingshot', 'spear'],
   bronze: ['archer', 'catapult', 'archer', 'fire', 'catapult'],
   medieval: ['crossbow', 'trebuchet', 'crossbow', 'archer', 'catapult'],
+  gunpowder: ['musket', 'cannon', 'musket', 'crossbow', 'trebuchet'],
+  industrial: ['gatling', 'howitzer', 'gatling', 'musket', 'cannon'],
 } satisfies Record<string, TowerTypeId[]>;
 
 function modifiers(setup: keyof typeof BASE): Modifiers {
@@ -139,6 +164,12 @@ describe('era balancing: new towers and base upgrades are needed, old towers fal
     { level: MEDIEVAL_1, base: 'medievalStart', old: 'bronze', current: 'medieval' },
     { level: MEDIEVAL_2, base: 'medievalStart', old: 'bronze', current: 'medieval', oldBase: 'medievalMid' },
     { level: MEDIEVAL_3, base: 'medievalMid', old: 'bronze', current: 'medieval' },
+    { level: GUNPOWDER_1, base: 'gunpowderStart', old: 'medieval', current: 'gunpowder' },
+    { level: GUNPOWDER_2, base: 'gunpowderMid', old: 'medieval', current: 'gunpowder' },
+    { level: GUNPOWDER_3, base: 'gunpowderMid', old: 'medieval', current: 'gunpowder' },
+    { level: INDUSTRIAL_1, base: 'industrialStart', old: 'gunpowder', current: 'industrial' },
+    { level: INDUSTRIAL_2, base: 'industrialMid', old: 'gunpowder', current: 'industrial' },
+    { level: INDUSTRIAL_3, base: 'industrialMid', old: 'gunpowder', current: 'industrial' },
   ] as const;
 
   it.each(cases.map((c) => [c.level.id, c] as const))('%s', (_id, c) => {

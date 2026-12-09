@@ -115,6 +115,71 @@ export const TOWERS: Record<TowerTypeId, TowerType> = {
     ],
   },
 
+  /** Age of gunpowder: volleys of lead balls, fast and accurate. */
+  musket: {
+    id: 'musket',
+    name: 'Musketenturm',
+    era: 'gunpowder',
+    damageType: 'pierce',
+    projectileSpeed: 1000,
+    projectile: 'shot',
+    sound: 'gun',
+    color: 0x2f4a7a,
+    levels: [
+      { cost: 300, damage: 125, range: 245, cooldown: 1.1 },
+      { cost: 210, damage: 175, range: 255, cooldown: 1 },
+      { cost: 310, damage: 245, range: 270, cooldown: 0.9 },
+    ],
+  },
+  /** Age of gunpowder: iron balls that smash through whole ranks. */
+  cannon: {
+    id: 'cannon',
+    name: 'Kanone',
+    era: 'gunpowder',
+    damageType: 'blunt',
+    projectileSpeed: 520,
+    projectile: 'ball',
+    sound: 'cannon',
+    color: 0x4e4e4e,
+    levels: [
+      { cost: 400, damage: 210, range: 330, cooldown: 2.6, splash: 80 },
+      { cost: 280, damage: 300, range: 340, cooldown: 2.4, splash: 85 },
+      { cost: 420, damage: 420, range: 355, cooldown: 2.2, splash: 95 },
+    ],
+  },
+  /** Industrialisation: a hand-cranked rapid-fire gun. */
+  gatling: {
+    id: 'gatling',
+    name: 'Gatling',
+    era: 'industrial',
+    damageType: 'pierce',
+    projectileSpeed: 1100,
+    projectile: 'shot',
+    sound: 'gun',
+    color: 0x5d6168,
+    levels: [
+      { cost: 520, damage: 68, range: 235, cooldown: 0.25 },
+      { cost: 360, damage: 92, range: 245, cooldown: 0.22 },
+      { cost: 520, damage: 125, range: 260, cooldown: 0.2 },
+    ],
+  },
+  /** Industrialisation: high-arcing shells over the whole map. */
+  howitzer: {
+    id: 'howitzer',
+    name: 'Haubitze',
+    era: 'industrial',
+    damageType: 'blunt',
+    projectileSpeed: 480,
+    projectile: 'ball',
+    sound: 'cannon',
+    color: 0x6b6a45,
+    levels: [
+      { cost: 660, damage: 540, range: 390, cooldown: 3, splash: 95 },
+      { cost: 460, damage: 760, range: 405, cooldown: 2.8, splash: 100 },
+      { cost: 660, damage: 1060, range: 420, cooldown: 2.6, splash: 110 },
+    ],
+  },
+
   // --- Barracks: soldiers block enemies on the path ---------------------------
   /** Stone age: two club warriors. */
   camp: {
@@ -167,6 +232,40 @@ export const TOWERS: Record<TowerTypeId, TowerType> = {
       { cost: 260, damage: 99, range: 200, cooldown: 0.9, troops: { count: 3, hp: 1140, respawn: 5 } },
     ],
   },
+  /** Age of gunpowder: pike-and-shot mercenaries. */
+  landsknechte: {
+    id: 'landsknechte',
+    name: 'Landsknechtlager',
+    era: 'gunpowder',
+    damageType: 'pierce',
+    projectileSpeed: 0,
+    projectile: 'stone',
+    sound: 'build',
+    color: 0xb5523b,
+    troop: { name: 'Landsknechte', color: 0xd9a441 },
+    levels: [
+      { cost: 380, damage: 95, range: 195, cooldown: 1, troops: { count: 3, hp: 1150, respawn: 7 } },
+      { cost: 270, damage: 130, range: 200, cooldown: 1, troops: { count: 3, hp: 1600, respawn: 6 } },
+      { cost: 380, damage: 180, range: 205, cooldown: 0.9, troops: { count: 3, hp: 2200, respawn: 5 } },
+    ],
+  },
+  /** Industrialisation: riflemen dug in on the route. */
+  riflemen: {
+    id: 'riflemen',
+    name: 'Schützengraben',
+    era: 'industrial',
+    damageType: 'pierce',
+    projectileSpeed: 0,
+    projectile: 'stone',
+    sound: 'build',
+    color: 0x6b6a45,
+    troop: { name: 'Schützen', color: 0x8f8a5a },
+    levels: [
+      { cost: 600, damage: 170, range: 200, cooldown: 1, troops: { count: 3, hp: 2300, respawn: 7 } },
+      { cost: 420, damage: 235, range: 205, cooldown: 1, troops: { count: 3, hp: 3200, respawn: 6 } },
+      { cost: 600, damage: 320, range: 210, cooldown: 0.9, troops: { count: 3, hp: 4400, respawn: 5 } },
+    ],
+  },
 };
 
 export const TOWER_ORDER: readonly TowerTypeId[] = [
@@ -177,9 +276,15 @@ export const TOWER_ORDER: readonly TowerTypeId[] = [
   'catapult',
   'crossbow',
   'trebuchet',
+  'musket',
+  'cannon',
+  'gatling',
+  'howitzer',
   'camp',
   'spearmen',
   'knights',
+  'landsknechte',
+  'riflemen',
 ];
 
 /**
