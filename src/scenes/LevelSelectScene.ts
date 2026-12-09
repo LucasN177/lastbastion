@@ -71,14 +71,14 @@ export class LevelSelectScene extends Phaser.Scene {
 
     new Button(this, {
       x: GAME_WIDTH / 2 - 190,
-      y: 625,
+      y: 605,
       width: 340,
       height: BUTTON.L,
       label: 'Bastion ausbauen',
       fontSize: TYPE.h3,
       onPress: () => this.scene.start('Base'),
     });
-    this.createEndlessButton(save, levels.at(-1)!, GAME_WIDTH / 2 + 190, 625);
+    this.createEndlessButton(save, levels.at(-1)!, GAME_WIDTH / 2 + 190, 605);
 
     attachViewport(this, (view) => {
       const y = view.top + 60;
@@ -107,7 +107,7 @@ export class LevelSelectScene extends Phaser.Scene {
     }).setEnabled(open);
     const note = open ? (best > 0 ? `Rekord: ${best} Wellen` : 'Wie lange hält deine Bastion?') : `Gewinne „${last.name}“`;
     this.add
-      .text(x, y + 48, note, { fontFamily: FONT_SANS, fontSize: fontPx('small'), color: open ? UI.textMuted : css(SIGNAL.danger) })
+      .text(x, y + BUTTON.L / 2 + 24, note, { fontFamily: FONT_SANS, fontSize: fontPx('small'), color: open ? UI.textMuted : css(SIGNAL.danger) })
       .setOrigin(0.5);
   }
 
