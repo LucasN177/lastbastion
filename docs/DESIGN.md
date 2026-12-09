@@ -309,6 +309,8 @@ die Code-Grafik. Man kann also Bild für Bild austauschen.
 
 - Ein Bild wird in der Ära seines Inhalts gesucht und dann rückwärts in früheren Ären. Eine
   spätere Ära kann so ältere Inhalte neu einkleiden (`medieval/tower/slingshot_idle_0`).
+- Gebäude sind die Ausnahme: Ihr Bild gilt nur in seiner eigenen Ära, sonst zeichnet das Spiel die
+  Code-Grafik der Ära (sie wechselt mit jedem Zeitalter).
 - Fehlt ein Zustand, gilt `idle`. Einheiten werden nach rechts schauend gezeichnet und beim
   Laufen nach links gespiegelt.
 - Noch nicht angebunden: Angriffsbilder der Türme und Sterbebilder (die Spiellogik meldet beides
