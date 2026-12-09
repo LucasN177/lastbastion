@@ -44,6 +44,8 @@ Truppen und Gegner pro Zeitalter erweitert.
 | Hosting        | **GitHub Pages**, Deployment per GitHub Actions bei jedem Push auf `main` |
 | Speicherstand  | `localStorage` (versioniertes JSON, mit Migration)                   |
 | Assets         | Anfangs Platzhalter-Grafik (Formen/Farben), später Sprite-Atlanten   |
+| Zielgeräte     | Desktop, **Tablet und Smartphone** (Touch), installierbar als **PWA** |
+| PWA            | `vite-plugin-pwa` (Web-App-Manifest, Service Worker, Offline-Cache)  |
 
 ### Architektur-Grundsätze
 
@@ -54,6 +56,48 @@ Truppen und Gegner pro Zeitalter erweitert.
   `src/config/` – neues Inhaltsmaterial braucht keinen neuen Code.
 - **Feste Simulationsschritte.** Die Simulation läuft in festen Ticks (z. B. 60 Hz) unabhängig von
   der Framerate; das ermöglicht Spielgeschwindigkeit 1×/2×/3× und deterministische Tests.
+- **Mobile von Anfang an.** Jedes Feature muss auf Tablet und Handy bedienbar sein – nicht erst
+  am Ende nachgerüstet (siehe nächster Abschnitt).
+
+## Tablets, Smartphones und PWA
+
+Das Spiel soll auf Desktop, Tablet und Smartphone gleichwertig laufen und sich als **Progressive
+Web App** installieren lassen (Icon auf dem Startbildschirm, Vollbild, offline spielbar).
+
+**Bedienung**
+- Nur Pointer-Events (Maus und Touch einheitlich); nichts darf ausschließlich per Hover oder
+  Rechtsklick erreichbar sein. Tooltips öffnen per Tippen bzw. langem Drücken.
+- Touch-Ziele mindestens ca. 44 × 44 CSS-Pixel; Bauplätze und Buttons entsprechend groß.
+- Bauen in zwei Schritten (Bauplatz antippen → Turm im Radialmenü wählen), Drag & Drop nie als Pflicht.
+- Pinch-Zoom und Wischen zum Verschieben der Karte, falls Karten größer als der Bildschirm werden.
+- Browser-Gesten im Spielfeld unterdrücken (`touch-action: none`, kein Doppeltipp-Zoom, kein Pull-to-Refresh).
+
+**Layout**
+- Spielauflösung 1280 × 720 mit `Scale.FIT`; das HUD sitzt an den Rändern und skaliert mit.
+- Primär **Querformat**; im Hochformat erscheint ein Hinweis „Gerät drehen“ (Orientation-Lock im
+  Manifest, wo der Browser ihn unterstützt).
+- Safe Areas (Notch, Home-Indikator) über `env(safe-area-inset-*)` berücksichtigen.
+- Schriftgrößen so wählen, dass Text auch auf einem ~6"-Handy in FIT-Skalierung lesbar bleibt.
+
+**PWA**
+- Web-App-Manifest: Name, Icons (192/512 px, maskable), `display: fullscreen`/`standalone`,
+  `orientation: landscape`, Theme-Farbe; `start_url`/`scope` auf `/lastbastion/`.
+- Service Worker (Workbox über `vite-plugin-pwa`) cached App-Shell und Assets → offline spielbar.
+- Update-Hinweis „Neue Version verfügbar – neu laden“, damit Deploys auch installierte Apps erreichen.
+- Apple-spezifische Angaben (`apple-touch-icon`, Statusleisten-Meta-Tags) für iOS.
+- Speicherstand bleibt lokal; `navigator.storage.persist()` anfragen, damit iOS/Android den
+  Spielstand nicht automatisch löschen.
+
+**Leistung**
+- Ziel: stabile 60 FPS auf aktuellen Mittelklasse-Handys; Objekt-Pools ab M2, Partikel und
+  Effekte drosselbar (Grafikstufe „niedrig“).
+- Automatische Pause bei `visibilitychange` (App im Hintergrund, Anruf).
+- Asset-Budget im Blick behalten (Sprite-Atlanten, komprimierte Audioformate).
+
+**Testen**
+- Chrome DevTools Device-Mode bei jedem Feature; regelmäßig auf echten Geräten (Android Chrome,
+  iOS Safari) über die GitHub-Pages-URL.
+- Lighthouse-Prüfung (PWA, Performance) als Teil der Abnahme von M1.
 
 ### Geplante Ordnerstruktur
 
@@ -78,6 +122,8 @@ Jeder Meilenstein endet mit einer spielbaren, auf GitHub Pages deployten Version
 - Platzhalter-Titelbildschirm
 
 ### M1 – Spielbarer Prototyp (ein Level, ein Zeitalter)
+- PWA-Grundgerüst: Manifest, Icons, Service Worker, Update-Hinweis, Querformat-Hinweis
+- Touch-taugliche Bedienung (Bauplatz antippen → Turmauswahl), getestet auf Handy und Tablet
 - Kachelkarte mit festem Pfad (Start → Basis), Bauplätze neben dem Pfad
 - Gegner laufen den Pfad entlang (Wegpunkte), Basis hat Lebenspunkte
 - 2 Türme der Steinzeit (Steinschleuder: Einzelziel; Speerwerfer: Reichweite), Zielauswahl „erster Gegner“
@@ -123,7 +169,7 @@ Jeder Meilenstein endet mit einer spielbaren, auf GitHub Pages deployten Version
 
 ### M7 – Politur und Veröffentlichung
 - Echte Grafik (Sprite-Atlanten je Zeitalter), Musik, Soundeinstellungen
-- Touch-Steuerung und responsive Layout für Mobilgeräte
+- Mobile-Feinschliff: Haptik (`navigator.vibrate`), Grafikstufen, Akkuverbrauch, Tests auf mehreren Geräten
 - Tutorial-Level, Einstellungen, Statistiken
 - Endlos-Modus als Langzeitziel
 - Performance: Objekt-Pools für Projektile/Gegner, Asset-Preloading mit Ladebalken
@@ -139,4 +185,5 @@ Jeder Meilenstein endet mit einer spielbaren, auf GitHub Pages deployten Version
 - Kartenformat: handgebaute Pfade im Code oder Editor wie [Tiled](https://www.mapeditor.org/) (JSON-Export)?
 - Freies Bauen (Labyrinth bauen) oder feste Bauplätze? Plan geht von festen Bauplätzen aus.
 - Grafikstil: Pixel-Art oder Vektor/Flat? Bestimmt die Asset-Pipeline ab M7.
+- Nur Querformat, oder zusätzlich ein Hochformat-Layout fürs Handy?
 - Monetarisierung/Online-Features sind nicht geplant; alles läuft lokal im Browser.
