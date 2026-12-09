@@ -6,3 +6,8 @@ coverage/
 *.log
 .DS_Store
 Thumbs.db
+
+# Rendered sprite frames and per-asset contact sheets (art/common/lowpoly.py); public/sprites/ holds the packed atlases
+art/sprites/
+art/preview/*/
+__pycache__/

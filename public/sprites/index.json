@@ -1,3 +1,7 @@
 {
-  "eras": []
+  "eras": [
+    "stone",
+    "bronze",
+    "medieval"
+  ]
 }

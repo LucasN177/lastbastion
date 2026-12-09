@@ -279,12 +279,18 @@ bekommen je Ära ein eigenes Bild, so wie sie schon je Ära einen eigenen Namen 
 - **Bis dahin** bleiben Code-Grafiken der Maßstab: Neue Inhalte werden zuerst als
   Code-Grafik nach diesen Regeln gebaut.
 
-**Umsetzung (`src/ui/sprites.ts`, `src/ui/spriteFrames.ts`).** Die Pipeline steht, Bilder fehlen
-noch. So kommt ein Atlas ins Spiel:
+**Umsetzung (`src/ui/sprites.ts`, `src/ui/spriteFrames.ts`).** Die Bilder entstehen aus kleinen
+Low-Poly-Modellen in Blender (`art/`, siehe `art/README.md`): ein gemeinsames Rig für Kamera, Licht,
+Kontur und Schatten, ein Skript je Objekt. So kommt ein Atlas ins Spiel:
 
-1. `public/sprites/<era>.webp` und `public/sprites/<era>.json` (Phaser JSON-Hash, z. B. aus
-   TexturePacker) ablegen, Bildnamen nach dem Schema oben.
-2. Die Ära in `public/sprites/index.json` unter `eras` eintragen.
+1. `public/sprites/<era>.webp` und `public/sprites/<era>.json` (Phaser JSON-Hash) ablegen,
+   Bildnamen nach dem Schema oben. `art/common/pack_atlas.py` erzeugt beides aus den gerenderten
+   Bildern.
+2. Die Ära in `public/sprites/index.json` unter `eras` eintragen (macht der Packer mit).
+
+Die Bilder sind beschnitten; jeder Frame trägt seinen Ankerpunkt als `pivot` (Anteil an der
+unbeschnittenen Bildgröße). Mit `pivot` setzt das Spiel den Frame genau auf den Anker aus der
+Tabelle, ohne `pivot` gelten die Ursprünge aus der Tabelle (Mitte bzw. Unterkante).
 
 Geladen werden alle Atlanten bis zur erreichten Ära beim Start, die nächste beim Aufstieg.
 Der Service Worker cached sie erst beim ersten Laden. Wo ein Bild fehlt, zeichnet das Spiel
@@ -369,6 +375,15 @@ Amphoren. Mittelalter: Steinmauer mit Tor, Fachwerk-Schmiede, Turm mit Kegeldach
 **Erledigt (Schritt 4, Grundlage):** Sprite-Pipeline nach 7.5. Sie wurde mit einem Test-Atlas im
 Browser geprüft. Es fehlen die eigentlichen Bilder je Ära sowie die Zustände Angriff und
 Sterben.
+
+**Erledigt (Schritt 5): Sprites für Steinzeit bis Mittelalter.** Alle 10 Türme, 14 Gegner (mit den
+drei Bossen), die 3 Soldatentypen, die 4 Bastionsgebäude je Ära und die 3 Fähigkeits-Symbole sind
+Low-Poly-Modelle (`art/`), gerendert im Stil der Low-Poly-Basis: 3/4-Ansicht, Licht von links oben,
+2 px Kontur, weicher Schatten, eigene Seite in `team`-Blau. Gegner laufen mit 6 Bildern (Fahrzeuge 4)
+und haben ein Bild für „betäubt“, Soldaten Ruhe 1, Laufen 4, Kampf 3. Die Atlanten sind 140–200 KB
+groß. Einheiten füllen ihren Trefferkreis (Menschen etwa 2,4–2,8 × Radius hoch). Lebensbalken über
+Sprite-Gegnern zeichnet `drawEnemyHealth`. Noch Code-Grafik: Geschosse (4–8 px, lesbar genug) und
+alles ab Schwarzpulver.
 
 **Abweichung (Basis):** Die Basis im Level ist kein Sprite, sondern ein 3D-Modell, das live
 gerendert wird (`src/ui/bastion3d.ts`, Modelle aus `art/bastion/`, je Ära eine GLB in
