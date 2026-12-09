@@ -4,7 +4,8 @@ import { ENEMIES } from '../config/enemies';
 import { GAME_HEIGHT, GAME_WIDTH } from '../config/game';
 import { BUILDINGS } from '../config/base';
 import { LEVELS } from '../config/levels';
-import { DAMAGE_TYPE_NAMES, TARGET_NAMES, TOWER_ORDER, TOWERS } from '../config/towers';
+import { getEra, type EraId } from '../config/eras';
+import { DAMAGE_TYPE_NAMES, TARGET_NAMES, TOWERS, towersForEra } from '../config/towers';
 import {
   buildCost,
   Game,
@@ -43,6 +44,8 @@ const IMPACT_COLORS: Record<DamageType, number[]> = {
 export class GameScene extends Phaser.Scene {
   private sim!: Game;
   private levelIndex = 0;
+  /** The bastion's era: decides which towers can be built. */
+  private era: EraId = 'stone';
   private view!: View;
   /** Repositions HUD elements anchored to the screen edges. */
   private layoutHud: (() => void)[] = [];
@@ -77,7 +80,9 @@ export class GameScene extends Phaser.Scene {
 
   create(): void {
     // Scenes are reused on restart, so all state is reset here.
-    const modifiers = modifiersFor(loadGame(), BUILDINGS);
+    const save = loadGame();
+    this.era = save.era;
+    const modifiers = modifiersFor(save, BUILDINGS);
     this.sim = new Game(LEVELS[this.levelIndex]!, { enemies: ENEMIES, towers: TOWERS }, modifiers);
     this.view = computeView(this);
     this.layoutHud = [];
@@ -135,9 +140,10 @@ export class GameScene extends Phaser.Scene {
 
   private drawMap(): void {
     const g = this.add.graphics().setDepth(DEPTH.map);
+    const theme = getEra(this.sim.level.era).theme;
     // The map continues beyond the 1280×720 play area so wide and tall screens show no bars.
     const margin = 2000;
-    g.fillStyle(COLORS.grass).fillRect(-margin, -margin, GAME_WIDTH + 2 * margin, GAME_HEIGHT + 2 * margin);
+    g.fillStyle(theme.grass).fillRect(-margin, -margin, GAME_WIDTH + 2 * margin, GAME_HEIGHT + 2 * margin);
 
     // The route enters from far outside the screen.
     const route = this.sim.level.path;
@@ -159,15 +165,15 @@ export class GameScene extends Phaser.Scene {
       const inside = x > 0 && x < GAME_WIDTH && y > 0 && y < GAME_HEIGHT;
       if (fullPath.distanceTo({ x, y }) < 40) continue;
       if (!inside && i % 23 === 0) {
-        g.fillStyle(COLORS.grassDark, 0.95).fillCircle(x, y, 16 + rand() * 14);
-        g.fillStyle(COLORS.grassDark, 0.95).fillCircle(x + 14, y - 8, 12 + rand() * 10);
+        g.fillStyle(theme.grassDark, 0.95).fillCircle(x, y, 16 + rand() * 14);
+        g.fillStyle(theme.grassDark, 0.95).fillCircle(x + 14, y - 8, 12 + rand() * 10);
       } else if (i % 7 === 0) g.fillStyle(0x6f6a60, 0.8).fillCircle(x, y, 3 + rand() * 4);
-      else g.fillStyle(COLORS.grassDark, 0.9).fillEllipse(x, y, 10 + rand() * 18, 5 + rand() * 6);
+      else g.fillStyle(theme.grassDark, 0.9).fillEllipse(x, y, 10 + rand() * 18, 5 + rand() * 6);
     }
 
     for (const [width, color] of [
-      [60, COLORS.pathEdge],
-      [48, COLORS.path],
+      [60, theme.pathEdge],
+      [48, theme.path],
     ] as const) {
       g.lineStyle(width, color);
       g.beginPath();
@@ -181,11 +187,7 @@ export class GameScene extends Phaser.Scene {
     const end = points.at(-1)!;
     this.baseView = this.add.container(end.x + 40, end.y).setDepth(DEPTH.towers);
     const base = this.add.graphics();
-    base.fillStyle(0x5d3a1a).fillRect(-55, -50, 110, 90);
-    base.fillStyle(0x8d6236);
-    for (let i = 0; i < 7; i++) base.fillTriangle(-55 + i * 16, -50, -47 + i * 16, -72, -39 + i * 16, -50);
-    base.fillStyle(0x2b1d10).fillRect(-16, 4, 32, 36);
-    base.fillStyle(0xe25822).fillCircle(30, -20, 6);
+    drawBase(base, this.sim.level.era);
     this.baseView.add(base);
   }
 
@@ -329,28 +331,37 @@ export class GameScene extends Phaser.Scene {
   }
 
   private openBuildMenu(slot: BuildSlot): void {
-    const cardW = 156;
-    const cardH = 176;
-    const gap = 14;
-    const width = TOWER_ORDER.length * cardW + (TOWER_ORDER.length - 1) * gap;
-    const { x, y } = this.popupPosition(slot, width, cardH);
+    const towers = towersForEra(this.era);
+    const cardW = 150;
+    const cardH = 168;
+    const gap = 12;
+    const columns = Math.min(4, towers.length);
+    const rows = Math.ceil(towers.length / columns);
+    const width = columns * cardW + (columns - 1) * gap;
+    const height = rows * cardH + (rows - 1) * gap;
+    const { x, y } = this.popupPosition(slot, width, height);
 
     const popup = this.add.container(x, y).setDepth(DEPTH.menu);
     this.markSlot(slot);
 
-    const cards = TOWER_ORDER.map((id, i) => {
+    const cards = towers.map((id, i) => {
       const type = TOWERS[id];
       const cost = buildCost(type);
-      const cx = -width / 2 + cardW / 2 + i * (cardW + gap);
-      const card = this.add.container(cx, 0);
+      const row = Math.floor(i / columns);
+      const inRow = Math.min(columns, towers.length - row * columns);
+      // Centre a shorter last row.
+      const rowOffset = ((columns - inRow) * (cardW + gap)) / 2;
+      const cx = -width / 2 + cardW / 2 + (i % columns) * (cardW + gap) + rowOffset;
+      const cy = -height / 2 + cardH / 2 + row * (cardH + gap);
+      const card = this.add.container(cx, cy);
       const bg = this.add.rectangle(0, 0, cardW, cardH, COLORS.panel, 0.96).setStrokeStyle(3, COLORS.gold);
       const icon = this.add.graphics();
-      drawTower(icon, id, 0, -46, 1.1);
-      const name = this.add.text(0, 6, type.name, { fontFamily: FONT_SANS, fontSize: '22px', color: COLORS.text }).setOrigin(0.5);
+      drawTower(icon, id, 0, -44, 1.05);
+      const name = this.add.text(0, 6, type.name, { fontFamily: FONT_SANS, fontSize: '20px', color: COLORS.text }).setOrigin(0.5);
       const kind = this.add
         .text(0, 34, DAMAGE_TYPE_NAMES[type.damageType], { fontFamily: FONT_SANS, fontSize: '18px', color: COLORS.textMuted })
         .setOrigin(0.5);
-      const costText = this.add.text(0, 66, `${cost}`, { fontFamily: FONT_SANS, fontSize: '28px', color: COLORS.textGold }).setOrigin(0.5);
+      const costText = this.add.text(0, 62, `${cost}`, { fontFamily: FONT_SANS, fontSize: '28px', color: COLORS.textGold }).setOrigin(0.5);
       const hit = this.add.zone(0, 0, cardW, cardH).setInteractive({ useHandCursor: true });
       hit.on('pointerover', () => this.previewRange(slot, type.levels[0]!.range));
       hit.on('pointerdown', () => this.tryBuild(slot, id));
@@ -552,7 +563,7 @@ export class GameScene extends Phaser.Scene {
       if (enemy.type.boss) boss = enemy;
     }
     for (const p of this.sim.projectiles) {
-      switch (p.towerType) {
+      switch (TOWERS[p.towerType].projectile) {
         case 'spear': {
           const angle = Math.atan2(p.ty - p.y, p.tx - p.x);
           g.lineStyle(3, 0xd7c9a8).lineBetween(p.x - Math.cos(angle) * 22, p.y - Math.sin(angle) * 22, p.x, p.y);
@@ -561,6 +572,20 @@ export class GameScene extends Phaser.Scene {
         case 'fire':
           g.fillStyle(0xe25822, 0.35).fillCircle(p.x, p.y, 11);
           g.fillStyle(0xffd54f).fillCircle(p.x, p.y, 6);
+          break;
+        case 'arrow':
+        case 'bolt': {
+          const angle = Math.atan2(p.ty - p.y, p.tx - p.x);
+          const length = TOWERS[p.towerType].projectile === 'bolt' ? 16 : 20;
+          const color = TOWERS[p.towerType].projectile === 'bolt' ? 0x5c5c66 : 0xd7c9a8;
+          g.lineStyle(TOWERS[p.towerType].projectile === 'bolt' ? 4 : 2, color);
+          g.lineBetween(p.x - Math.cos(angle) * length, p.y - Math.sin(angle) * length, p.x, p.y);
+          break;
+        }
+        case 'boulder':
+          g.fillStyle(0x000000, 0.25).fillCircle(p.x + 4, p.y + 6, 9);
+          g.fillStyle(0x7d7468).fillCircle(p.x, p.y, 9);
+          g.fillStyle(0x9c9488).fillCircle(p.x - 3, p.y - 3, 4);
           break;
         default:
           g.fillStyle(0x6f6a60).fillCircle(p.x, p.y, 5);
@@ -597,7 +622,7 @@ export class GameScene extends Phaser.Scene {
         sfx.play('sell');
         break;
       case 'towerFired':
-        sfx.play(event.tower.type.id === 'slingshot' ? 'shoot' : event.tower.type.id);
+        sfx.play(event.tower.type.sound);
         break;
       case 'impact': {
         for (const color of IMPACT_COLORS[event.damageType]) {
@@ -627,8 +652,8 @@ export class GameScene extends Phaser.Scene {
         sfx.play('baseHit');
         break;
       case 'waveStarted': {
-        const boss = this.sim.level.waves[event.wave - 1]!.groups.some((g) => ENEMIES[g.enemy].boss);
-        this.banner(boss ? `Welle ${event.wave} · Achtung, Mammut!` : `Welle ${event.wave}`);
+        const boss = this.sim.level.waves[event.wave - 1]!.groups.map((g) => ENEMIES[g.enemy]).find((e) => e.boss);
+        this.banner(boss ? `Welle ${event.wave} · Achtung, ${boss.name}!` : `Welle ${event.wave}`);
         sfx.play('wave');
         break;
       }
@@ -729,5 +754,37 @@ export class GameScene extends Phaser.Scene {
     if (result.firstWin && next) lines.push(`Neues Level freigeschaltet: ${next.name}`);
     else if (!result.firstWin && result.improvedStars) lines.push('Neuer Bestwert!');
     return lines.join('\n');
+  }
+}
+
+/** The bastion at the end of the route, centred on its gate; looks different in every era. */
+function drawBase(g: Phaser.GameObjects.Graphics, era: EraId): void {
+  switch (era) {
+    case 'stone':
+      g.fillStyle(0x5d3a1a).fillRect(-55, -50, 110, 90);
+      g.fillStyle(0x8d6236);
+      for (let i = 0; i < 7; i++) g.fillTriangle(-55 + i * 16, -50, -47 + i * 16, -72, -39 + i * 16, -50);
+      g.fillStyle(0x2b1d10).fillRect(-16, 4, 32, 36);
+      g.fillStyle(0xe25822).fillCircle(30, -20, 6);
+      break;
+    case 'bronze':
+      // Mud-brick walls with a flat-roofed tower.
+      g.fillStyle(0xb08850).fillRect(-58, -40, 116, 80);
+      g.fillStyle(0xc9a66b).fillRect(-58, -48, 116, 10);
+      g.fillStyle(0xb08850).fillRect(10, -80, 40, 42);
+      g.fillStyle(0xc9a66b).fillRect(6, -86, 48, 8);
+      g.fillStyle(0x3a2a1c).fillRect(-16, 2, 32, 38).fillRect(24, -70, 12, 14);
+      g.fillStyle(0xcd7f32).fillRect(-30, -30, 10, 10).fillRect(-50, -30, 10, 10);
+      break;
+    default:
+      // Stone keep with battlements and a banner.
+      g.fillStyle(0x6a665e).fillRect(-60, -46, 120, 86);
+      g.fillStyle(0x8f8a80).fillRect(-54, -40, 108, 74);
+      g.fillStyle(0x6a665e);
+      for (let i = 0; i < 6; i++) g.fillRect(-60 + i * 22, -58, 14, 14);
+      g.fillStyle(0x2b1d10).fillRoundedRect(-16, 0, 32, 40, { tl: 16, tr: 16, bl: 0, br: 0 });
+      g.lineStyle(3, 0x4a2f15).lineBetween(40, -58, 40, -96);
+      g.fillStyle(0xb71c1c).fillTriangle(40, -96, 66, -88, 40, -80);
+      break;
   }
 }

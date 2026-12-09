@@ -167,12 +167,22 @@ Jeder Meilenstein endet mit einer spielbaren, auf GitHub Pages deployten Version
 - Tests: Sterne, Belohnungen, Freischaltung, Gebäude, Migration; Balancing-Tests mit
   automatischen Spielern prüfen, dass Level 2/3 ohne bzw. mit Basis-Ausbau schaffbar sind
 
-### M4 – Zeitalter-System
-- Zeitalter-Aufstieg in der Basis (Kosten + Mindest-Level), siehe `ERAS`
-- Pro Zeitalter neue Türme, Gebäude-Stufen, Gegner und optische Themes (Farben, Karten-Tileset)
-- Ältere Türme bleiben nutzbar, werden aber relativ schwächer → Anreiz zur Modernisierung
-- Gegner-Skalierung je Level, sodass Rückstand im Zeitalter spürbar wird
-- Inhalte zuerst für Steinzeit → Mittelalter, danach schrittweise bis Zukunft
+### M4 – Zeitalter-System ✅ (Steinzeit → Mittelalter)
+- Aufstieg in der Bastion: alle Level des aktuellen Zeitalters gewonnen + Kampagnen-Coins
+  (Bronzezeit 400, Mittelalter 900); Zeitalter ohne Level zeigen „folgen bald“
+- Levelauswahl mit einer Seite pro Zeitalter; das erste Level eines Zeitalters öffnet sich erst
+  nach dem Aufstieg
+- Neue Türme: Bronzezeit Bogenschützen (Stich, schnell) und Katapult (Wucht, Fläche, weit);
+  Mittelalter Armbrustturm (schwerer Stich) und Tribok (Wucht, Fläche, sehr weit).
+  Das Baumenü zeigt alle Türme bis zum erreichten Zeitalter in einem Raster
+- Neue Gegner: Bronzekrieger, Streitwagen, Kriegselefant (Boss); Fußsoldat, Reiter, Ritter,
+  Rammbock, Belagerungsturm (Boss)
+- Je drei neue Karten für Bronzezeit und Mittelalter mit eigenem Farbthema und eigener Basis
+- Gebäude bekommen pro Zeitalter zwei neue Stufen und neue Namen
+  (Palisade → Lehmmauer → Steinmauer, Werkstatt → Bronzegießerei → Schmiede, Tauschplatz → Markt → Handelshaus)
+- Balancing-Tests: Jedes neue Level ist mit den Türmen des eigenen Zeitalters und einem
+  plausiblen Basis-Ausbau schaffbar, mit Türmen des vorherigen Zeitalters dagegen nicht
+- Offen: Schwarzpulver bis Zukunft folgen schrittweise mit eigenen Inhalten
 
 ### M5 – Truppen
 - Kaserne erzeugt Einheiten, die sich auf dem Pfad aufstellen und Gegner blockieren

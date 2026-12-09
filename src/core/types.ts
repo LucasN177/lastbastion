@@ -1,7 +1,26 @@
+import type { EraId } from '../config/eras';
+import type { SfxName } from '../audio/sfx';
 import type { Point } from './path';
 
-export type EnemyTypeId = 'tribesman' | 'wolf' | 'brute' | 'shieldbearer' | 'rats' | 'mammoth';
-export type TowerTypeId = 'slingshot' | 'spear' | 'fire';
+export type EnemyTypeId =
+  | 'tribesman'
+  | 'wolf'
+  | 'brute'
+  | 'shieldbearer'
+  | 'rats'
+  | 'mammoth'
+  | 'warrior'
+  | 'chariot'
+  | 'elephant'
+  | 'footman'
+  | 'horseman'
+  | 'knight'
+  | 'ram'
+  | 'siegeTower';
+export type TowerTypeId = 'slingshot' | 'spear' | 'fire' | 'archer' | 'catapult' | 'crossbow' | 'trebuchet';
+
+/** How a projectile is drawn. */
+export type ProjectileStyle = 'stone' | 'spear' | 'fire' | 'arrow' | 'boulder' | 'bolt';
 
 /** Stich (pierce), Wucht (blunt), Feuer (fire). Later eras add explosive and energy. */
 export type DamageType = 'pierce' | 'blunt' | 'fire';
@@ -39,8 +58,12 @@ export interface TowerLevel {
 export interface TowerType {
   id: TowerTypeId;
   name: string;
+  /** Era in which the tower becomes available. */
+  era: EraId;
   damageType: DamageType;
   projectileSpeed: number;
+  projectile: ProjectileStyle;
+  sound: SfxName;
   color: number;
   /** At least one level; index 0 is the freshly built tower. */
   levels: TowerLevel[];
@@ -68,6 +91,7 @@ export interface LevelDefinition {
   name: string;
   /** Campaign coins for the first win (1 star); more stars pay more. */
   reward: number;
+  era: EraId;
   path: Point[];
   slots: BuildSlot[];
   waves: WaveDefinition[];
@@ -79,13 +103,16 @@ export type BuildingId = 'palisade' | 'smithy' | 'market';
 
 export interface BuildingLevel {
   cost: number;
+  /** Era in which this level can be bought. */
+  era: EraId;
   /** Effect at this level, meaning depends on the building. */
   value: number;
 }
 
 export interface BuildingDefinition {
   id: BuildingId;
-  name: string;
+  /** Name per era; later eras fall back to the latest earlier entry. */
+  names: Partial<Record<EraId, string>> & { stone: string };
   /** Describes the effect of a value, e.g. "+5 Leben". */
   describe: (value: number) => string;
   levels: BuildingLevel[];

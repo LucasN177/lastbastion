@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { BUILDINGS } from '../config/base';
 import {
+  advanceEra,
+  buildingName,
+  buildingUpgradeCost,
+  checkEraAdvance,
   isLevelUnlocked,
   migrate,
   modifiersFor,
@@ -11,12 +15,14 @@ import {
   upgradeBuilding,
   type LevelResult,
 } from './campaign';
+import type { EraId } from '../config/eras';
 import type { LevelDefinition } from './types';
 
-const level = (id: string, reward = 100): LevelDefinition => ({
+const level = (id: string, reward = 100, era: EraId = 'stone'): LevelDefinition => ({
   id,
   name: id,
   reward,
+  era,
   startCoins: 100,
   baseHp: 20,
   path: [
@@ -84,13 +90,13 @@ describe('unlocking', () => {
 });
 
 describe('base buildings', () => {
-  it('upgrades buildings for coins up to their max level', () => {
+  it('upgrades buildings for coins up to the last level of the era', () => {
     const save = newSave();
     save.coins = 600;
     expect(upgradeBuilding(save, BUILDINGS.palisade)).toEqual({ ok: true });
     expect(upgradeBuilding(save, BUILDINGS.palisade)).toEqual({ ok: true });
     expect(upgradeBuilding(save, BUILDINGS.palisade)).toEqual({ ok: true });
-    expect(upgradeBuilding(save, BUILDINGS.palisade)).toEqual({ ok: false, reason: 'maxLevel' });
+    expect(upgradeBuilding(save, BUILDINGS.palisade)).toEqual({ ok: false, reason: 'eraLocked' });
     expect(save.coins).toBe(600 - 80 - 180 - 320);
     expect(upgradeBuilding(save, BUILDINGS.smithy)).toEqual({ ok: false, reason: 'notEnoughCoins' });
   });
@@ -120,5 +126,65 @@ describe('migrate', () => {
     save.coins = 77;
     save.buildings.market = 1;
     expect(migrate(JSON.parse(JSON.stringify(save)))).toEqual(save);
+  });
+});
+
+describe('eras', () => {
+  const levels = [level('a'), level('b'), level('c', 100, 'bronze'), level('d', 100, 'bronze'), level('e', 100, 'medieval')];
+  const winAll = (save: ReturnType<typeof newSave>, ids: string[]) =>
+    ids.forEach((id) => recordResult(save, levels.find((l) => l.id === id)!, win(20)));
+
+  it('locks the next era until every level of the current one is won', () => {
+    const save = newSave();
+    save.coins = 10_000;
+    winAll(save, ['a']);
+    expect(checkEraAdvance(save, levels)).toMatchObject({ ok: false, reason: 'levelsMissing' });
+    winAll(save, ['b']);
+    expect(checkEraAdvance(save, levels)).toMatchObject({ ok: true, era: { id: 'bronze' } });
+  });
+
+  it('charges the era cost on advance', () => {
+    const save = newSave();
+    winAll(save, ['a', 'b']);
+    save.coins = 399;
+    expect(advanceEra(save, levels)).toMatchObject({ ok: false, reason: 'notEnoughCoins' });
+    save.coins = 450;
+    expect(advanceEra(save, levels).ok).toBe(true);
+    expect(save.era).toBe('bronze');
+    expect(save.coins).toBe(50);
+  });
+
+  it('keeps the first level of an era locked until the era is reached', () => {
+    const save = newSave();
+    winAll(save, ['a', 'b']);
+    expect(isLevelUnlocked(save, levels, 2)).toBe(false);
+    save.era = 'bronze';
+    expect(isLevelUnlocked(save, levels, 2)).toBe(true);
+    expect(isLevelUnlocked(save, levels, 3)).toBe(false);
+  });
+
+  it('does not advance into eras without levels', () => {
+    const save = newSave();
+    save.era = 'medieval';
+    save.coins = 100_000;
+    winAll(save, ['e']);
+    expect(checkEraAdvance(save, levels)).toMatchObject({ ok: false, reason: 'comingSoon', era: { id: 'gunpowder' } });
+  });
+
+  it('unlocks further building levels and names with each era', () => {
+    const save = newSave();
+    save.coins = 100_000;
+    save.buildings.palisade = 3;
+    expect(buildingUpgradeCost(save, BUILDINGS.palisade)).toBeUndefined();
+    expect(upgradeBuilding(save, BUILDINGS.palisade)).toEqual({ ok: false, reason: 'eraLocked' });
+    save.era = 'bronze';
+    expect(upgradeBuilding(save, BUILDINGS.palisade)).toEqual({ ok: true });
+    expect(buildingName(BUILDINGS.palisade, 'stone')).toBe('Palisade');
+    expect(buildingName(BUILDINGS.palisade, 'bronze')).toBe('Lehmmauer');
+    expect(buildingName(BUILDINGS.palisade, 'future')).toBe('Steinmauer');
+  });
+
+  it('repairs an unknown era in a save', () => {
+    expect(migrate({ version: 1, coins: 0, levels: {}, buildings: {}, era: 'steam' }).era).toBe('stone');
   });
 });

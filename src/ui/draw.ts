@@ -1,6 +1,6 @@
 import type Phaser from 'phaser';
 import type { Enemy } from '../core/game';
-import type { TowerTypeId } from '../core/types';
+import type { EnemyTypeId, TowerTypeId } from '../core/types';
 
 /** Draws a tower icon centred on (x, y). Used on the map and in menus. */
 export function drawTower(g: Phaser.GameObjects.Graphics, id: TowerTypeId, x: number, y: number, scale = 1): void {
@@ -33,6 +33,53 @@ export function drawTower(g: Phaser.GameObjects.Graphics, id: TowerTypeId, x: nu
       g.fillStyle(0xffd54f).fillTriangle(x - 6 * s, y + 8 * s, x + 2 * s, y - 10 * s, x + 8 * s, y + 8 * s);
       break;
     }
+    case 'archer': {
+      // Wooden platform with a drawn bow.
+      g.fillStyle(0x6d4c2a).fillRect(x - 24 * s, y - 24 * s, 48 * s, 48 * s);
+      g.fillStyle(0xa0522d).fillRect(x - 19 * s, y - 19 * s, 38 * s, 38 * s);
+      g.lineStyle(4 * s, 0x3e2a14);
+      g.beginPath();
+      g.arc(x - 4 * s, y, 16 * s, -Math.PI / 2.4, Math.PI / 2.4);
+      g.strokePath();
+      g.lineStyle(1.5 * s, 0xf3ead8).lineBetween(x + 2 * s, y - 14 * s, x + 2 * s, y + 14 * s);
+      g.lineStyle(2.5 * s, 0xd7c9a8).lineBetween(x - 12 * s, y, x + 16 * s, y);
+      g.fillStyle(0xcd7f32).fillTriangle(x + 16 * s, y - 4 * s, x + 22 * s, y, x + 16 * s, y + 4 * s);
+      break;
+    }
+    case 'catapult': {
+      g.fillStyle(0x5d3a1a).fillRect(x - 24 * s, y - 6 * s, 48 * s, 26 * s);
+      g.fillStyle(0x3a2a1c).fillCircle(x - 16 * s, y + 20 * s, 6 * s).fillCircle(x + 16 * s, y + 20 * s, 6 * s);
+      g.lineStyle(5 * s, 0x8d6236).lineBetween(x - 14 * s, y + 4 * s, x + 14 * s, y - 22 * s);
+      g.fillStyle(0x8d6236).fillCircle(x + 14 * s, y - 22 * s, 7 * s);
+      g.fillStyle(0x7d7468).fillCircle(x + 14 * s, y - 24 * s, 5 * s);
+      g.lineStyle(3 * s, 0xcd7f32).lineBetween(x - 22 * s, y - 6 * s, x + 22 * s, y - 6 * s);
+      break;
+    }
+    case 'crossbow': {
+      // Square stone tower with battlements and a crossbow on top.
+      g.fillStyle(0x5c5c66).fillRect(x - 25 * s, y - 25 * s, 50 * s, 50 * s);
+      g.fillStyle(0x8c8c9c).fillRect(x - 20 * s, y - 20 * s, 40 * s, 40 * s);
+      g.fillStyle(0x5c5c66);
+      for (const dx of [-20, -4, 12]) g.fillRect(x + dx * s, y - 25 * s, 8 * s, 6 * s);
+      g.lineStyle(4 * s, 0x4a2f15).lineBetween(x, y + 12 * s, x, y - 12 * s);
+      g.lineStyle(4 * s, 0x3a3a44);
+      g.beginPath();
+      g.arc(x, y + 6 * s, 14 * s, Math.PI * 1.15, Math.PI * 1.85);
+      g.strokePath();
+      g.fillStyle(0xbfc5c9).fillTriangle(x - 4 * s, y - 12 * s, x + 4 * s, y - 12 * s, x, y - 20 * s);
+      break;
+    }
+    case 'trebuchet': {
+      g.fillStyle(0x4a2f15).fillRect(x - 26 * s, y + 10 * s, 52 * s, 12 * s);
+      g.lineStyle(5 * s, 0x6d4c2a);
+      g.lineBetween(x - 16 * s, y + 12 * s, x, y - 12 * s);
+      g.lineBetween(x + 16 * s, y + 12 * s, x, y - 12 * s);
+      g.lineStyle(4 * s, 0x8d6236).lineBetween(x - 24 * s, y - 26 * s, x + 14 * s, y + 2 * s);
+      g.fillStyle(0x5c5c66).fillRect(x + 8 * s, y - 2 * s, 14 * s, 14 * s);
+      g.lineStyle(2 * s, 0xd7c9a8).lineBetween(x - 24 * s, y - 26 * s, x - 26 * s, y - 12 * s);
+      g.fillStyle(0x7d7468).fillCircle(x - 26 * s, y - 10 * s, 5 * s);
+      break;
+    }
   }
 }
 
@@ -45,6 +92,9 @@ export function drawLevelPips(g: Phaser.GameObjects.Graphics, x: number, y: numb
     if (i <= level) g.fillStyle(0xf0c674).fillCircle(start + i * spacing, y, 3.5);
   }
 }
+
+/** Round-bodied enemies get a dark outline for contrast. */
+const OUTLINED = new Set<EnemyTypeId>(['tribesman', 'wolf', 'brute', 'shieldbearer', 'mammoth', 'warrior', 'footman', 'knight']);
 
 export function drawEnemy(g: Phaser.GameObjects.Graphics, enemy: Enemy): void {
   const { x, y } = enemy;
@@ -74,10 +124,49 @@ export function drawEnemy(g: Phaser.GameObjects.Graphics, enemy: Enemy): void {
       g.arc(x + r * 1.3, y + r * 0.1, r * 0.55, Math.PI * 0.6, Math.PI * 1.6, true);
       g.strokePath();
       break;
+    case 'warrior':
+    case 'footman':
+      g.fillStyle(color).fillCircle(x, y, r);
+      g.fillStyle(enemy.type.id === 'warrior' ? 0xe0a050 : 0x5c5c66).fillCircle(x, y - r * 0.25, r * 0.55);
+      g.lineStyle(3, 0xd7c9a8).lineBetween(x + r * 0.6, y + r * 0.6, x + r * 1.3, y - r * 0.9);
+      break;
+    case 'chariot':
+    case 'horseman':
+      g.fillStyle(0x3a2a1c).fillCircle(x - r * 0.7, y + r * 0.6, r * 0.35).fillCircle(x + r * 0.7, y + r * 0.6, r * 0.35);
+      g.fillStyle(color).fillEllipse(x, y, r * 2.4, r * 1.4);
+      g.fillStyle(enemy.type.id === 'chariot' ? 0xcd7f32 : 0x8c8c9c).fillCircle(x - r * 0.2, y - r * 0.5, r * 0.45);
+      break;
+    case 'knight':
+      g.fillStyle(color).fillCircle(x, y, r);
+      g.fillStyle(0x8c8c9c).fillRect(x - r * 0.5, y - r * 0.55, r, r * 0.35);
+      g.fillStyle(0xb71c1c).fillRoundedRect(x + r * 0.35, y - r * 0.9, r * 0.7, r * 1.8, 4);
+      g.lineStyle(2, 0xf0c674).strokeRoundedRect(x + r * 0.35, y - r * 0.9, r * 0.7, r * 1.8, 4);
+      break;
+    case 'ram':
+      g.fillStyle(0x3a2a1c).fillCircle(x - r * 0.6, y + r * 0.7, r * 0.3).fillCircle(x + r * 0.6, y + r * 0.7, r * 0.3);
+      g.fillStyle(color).fillTriangle(x - r * 1.2, y + r * 0.4, x + r * 1.2, y + r * 0.4, x, y - r * 0.9);
+      g.lineStyle(6, 0x8d6236).lineBetween(x - r * 0.6, y + r * 0.1, x + r * 1.5, y + r * 0.1);
+      g.fillStyle(0x5c5c66).fillCircle(x + r * 1.5, y + r * 0.1, r * 0.25);
+      break;
+    case 'elephant':
+      g.fillStyle(color).fillEllipse(x, y, r * 2.3, r * 1.7);
+      g.fillStyle(0x777777).fillCircle(x + r * 0.95, y - r * 0.2, r * 0.55);
+      g.fillStyle(0xb71c1c).fillRect(x - r * 0.6, y - r * 0.9, r * 1.1, r * 0.5);
+      g.lineStyle(6, 0x777777).lineBetween(x + r * 1.3, y, x + r * 1.5, y + r * 0.7);
+      g.lineStyle(4, 0xf3ead8).lineBetween(x + r * 1.1, y + r * 0.2, x + r * 1.6, y + r * 0.1);
+      break;
+    case 'siegeTower':
+      g.fillStyle(0x3a2a1c).fillCircle(x - r * 0.6, y + r * 0.85, r * 0.25).fillCircle(x + r * 0.6, y + r * 0.85, r * 0.25);
+      g.fillStyle(color).fillRect(x - r * 0.8, y - r, r * 1.6, r * 1.9);
+      g.lineStyle(3, 0x4a2f15);
+      for (let i = 1; i < 4; i++) g.lineBetween(x - r * 0.8, y - r + i * r * 0.47, x + r * 0.8, y - r + i * r * 0.47);
+      g.fillStyle(0x5d4037);
+      for (const dx of [-0.8, -0.2, 0.4]) g.fillRect(x + dx * r, y - r * 1.25, r * 0.4, r * 0.3);
+      break;
     default:
       g.fillStyle(color).fillCircle(x, y, r);
   }
-  if (enemy.type.id !== 'rats') g.lineStyle(2, 0x000000, 0.45).strokeCircle(x, y, r);
+  if (OUTLINED.has(enemy.type.id)) g.lineStyle(2, 0x000000, 0.45).strokeCircle(x, y, r);
 
   if (enemy.hp < enemy.type.hp && !enemy.type.boss) {
     const w = Math.max(24, r * 2 + 6);

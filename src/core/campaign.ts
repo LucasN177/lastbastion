@@ -1,5 +1,5 @@
-import type { EraId } from '../config/eras';
-import type { BuildingDefinition, BuildingId, LevelDefinition, Modifiers } from './types';
+import { eraIndex, isEraId, nextEra, type EraDefinition, type EraId } from '../config/eras';
+import type { BuildingDefinition, BuildingId, BuildingLevel, LevelDefinition, Modifiers } from './types';
 
 /**
  * Campaign progress: everything that persists between levels. Pure logic; the
@@ -58,7 +58,7 @@ export function migrate(raw: unknown): SaveData {
     coins: Number.isFinite(data.coins) ? Math.max(0, Math.floor(data.coins!)) : base.coins,
     levels: isRecord(data.levels) ? data.levels : base.levels,
     buildings: isRecord(data.buildings) ? data.buildings : base.buildings,
-    era: data.era ?? base.era,
+    era: isEraId(data.era) ? data.era : base.era,
   };
 }
 
@@ -109,29 +109,73 @@ export function recordResult(save: SaveData, level: LevelDefinition, result: Lev
   return { stars, reward, firstWin: result.won && before.wins === 0, improvedStars: stars > before.stars };
 }
 
-/** The first level is always open; every other one needs the previous one won. */
+export function isLevelWon(save: SaveData, level: LevelDefinition): boolean {
+  return (save.levels[level.id]?.wins ?? 0) > 0;
+}
+
+export function hasReachedEra(save: SaveData, era: EraId): boolean {
+  return eraIndex(save.era) >= eraIndex(era);
+}
+
+/**
+ * The first level is always open; every other one needs the previous one won
+ * and the bastion to have reached the level's era.
+ */
 export function isLevelUnlocked(save: SaveData, levels: readonly LevelDefinition[], index: number): boolean {
+  const level = levels[index];
+  if (!level) return false;
   if (index === 0) return true;
-  const previous = levels[index - 1];
-  return !!previous && (save.levels[previous.id]?.wins ?? 0) > 0;
+  const previous = levels[index - 1]!;
+  return isLevelWon(save, previous) && hasReachedEra(save, level.era);
+}
+
+export type EraAdvanceCheck =
+  | { ok: true; era: EraDefinition }
+  | { ok: false; reason: 'maxEra' | 'comingSoon'; era?: EraDefinition }
+  | { ok: false; reason: 'levelsMissing' | 'notEnoughCoins'; era: EraDefinition };
+
+/** Whether the bastion may advance to the next era: all levels of the current era won and enough coins. */
+export function checkEraAdvance(save: SaveData, levels: readonly LevelDefinition[]): EraAdvanceCheck {
+  const era = nextEra(save.era);
+  if (!era) return { ok: false, reason: 'maxEra' };
+  if (!levels.some((l) => l.era === era.id)) return { ok: false, reason: 'comingSoon', era };
+  if (!levels.filter((l) => l.era === save.era).every((l) => isLevelWon(save, l))) return { ok: false, reason: 'levelsMissing', era };
+  if (save.coins < era.advanceCost) return { ok: false, reason: 'notEnoughCoins', era };
+  return { ok: true, era };
+}
+
+export function advanceEra(save: SaveData, levels: readonly LevelDefinition[]): EraAdvanceCheck {
+  const check = checkEraAdvance(save, levels);
+  if (check.ok) {
+    save.coins -= check.era.advanceCost;
+    save.era = check.era.id;
+  }
+  return check;
 }
 
 export function buildingLevel(save: SaveData, id: BuildingId): number {
   return save.buildings[id] ?? 0;
 }
 
-/** Cost of the next building level, or undefined when maxed. */
-export function buildingUpgradeCost(save: SaveData, building: BuildingDefinition): number | undefined {
-  return building.levels[buildingLevel(save, building.id)]?.cost;
+/** The next level to buy, or undefined when every level is bought. It may still need a later era. */
+export function nextBuildingLevel(save: SaveData, building: BuildingDefinition): BuildingLevel | undefined {
+  return building.levels[buildingLevel(save, building.id)];
 }
 
-export type BuildingUpgradeResult = { ok: true } | { ok: false; reason: 'maxLevel' | 'notEnoughCoins' };
+/** Cost of the next building level, or undefined when maxed or locked behind a later era. */
+export function buildingUpgradeCost(save: SaveData, building: BuildingDefinition): number | undefined {
+  const next = nextBuildingLevel(save, building);
+  return next && hasReachedEra(save, next.era) ? next.cost : undefined;
+}
+
+export type BuildingUpgradeResult = { ok: true } | { ok: false; reason: 'maxLevel' | 'eraLocked' | 'notEnoughCoins' };
 
 export function upgradeBuilding(save: SaveData, building: BuildingDefinition): BuildingUpgradeResult {
-  const cost = buildingUpgradeCost(save, building);
-  if (cost === undefined) return { ok: false, reason: 'maxLevel' };
-  if (save.coins < cost) return { ok: false, reason: 'notEnoughCoins' };
-  save.coins -= cost;
+  const next = nextBuildingLevel(save, building);
+  if (!next) return { ok: false, reason: 'maxLevel' };
+  if (!hasReachedEra(save, next.era)) return { ok: false, reason: 'eraLocked' };
+  if (save.coins < next.cost) return { ok: false, reason: 'notEnoughCoins' };
+  save.coins -= next.cost;
   save.buildings[building.id] = buildingLevel(save, building.id) + 1;
   return { ok: true };
 }
@@ -148,4 +192,14 @@ export function modifiersFor(save: SaveData, buildings: Record<BuildingId, Build
     bonusBaseHp: buildingValue(save, buildings.palisade),
     bonusStartCoins: buildingValue(save, buildings.market),
   };
+}
+
+/** The building's name in the given era: the entry of the latest era up to it. */
+export function buildingName(building: BuildingDefinition, era: EraId): string {
+  let best: { index: number; name: string } = { index: 0, name: building.names.stone };
+  for (const [id, name] of Object.entries(building.names) as [EraId, string][]) {
+    const index = eraIndex(id);
+    if (index <= eraIndex(era) && index > best.index) best = { index, name };
+  }
+  return best.name;
 }

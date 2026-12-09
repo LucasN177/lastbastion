@@ -1,35 +1,50 @@
 import type { BuildingDefinition, BuildingId } from '../core/types';
 
-/** Buildings of the bastion, upgraded between levels with campaign coins. */
+/**
+ * Buildings of the bastion, upgraded between levels with campaign coins.
+ * Every era adds two more levels and renames the building.
+ */
 export const BUILDINGS: Record<BuildingId, BuildingDefinition> = {
   palisade: {
     id: 'palisade',
-    name: 'Palisade',
+    names: { stone: 'Palisade', bronze: 'Lehmmauer', medieval: 'Steinmauer' },
     describe: (value) => `+${value} Leben der Basis`,
     levels: [
-      { cost: 80, value: 5 },
-      { cost: 180, value: 10 },
-      { cost: 320, value: 15 },
+      { cost: 80, value: 5, era: 'stone' },
+      { cost: 180, value: 10, era: 'stone' },
+      { cost: 320, value: 15, era: 'stone' },
+      { cost: 450, value: 22, era: 'bronze' },
+      { cost: 600, value: 30, era: 'bronze' },
+      { cost: 800, value: 40, era: 'medieval' },
+      { cost: 1000, value: 50, era: 'medieval' },
     ],
   },
   smithy: {
     id: 'smithy',
-    name: 'Werkstatt',
+    names: { stone: 'Werkstatt', bronze: 'Bronzegießerei', medieval: 'Schmiede' },
     describe: (value) => `+${Math.round(value * 100)} % Turmschaden`,
     levels: [
-      { cost: 120, value: 0.1 },
-      { cost: 260, value: 0.2 },
-      { cost: 450, value: 0.3 },
+      { cost: 120, value: 0.1, era: 'stone' },
+      { cost: 260, value: 0.2, era: 'stone' },
+      { cost: 450, value: 0.3, era: 'stone' },
+      { cost: 600, value: 0.4, era: 'bronze' },
+      { cost: 800, value: 0.5, era: 'bronze' },
+      { cost: 1050, value: 0.65, era: 'medieval' },
+      { cost: 1300, value: 0.8, era: 'medieval' },
     ],
   },
   market: {
     id: 'market',
-    name: 'Tauschplatz',
+    names: { stone: 'Tauschplatz', bronze: 'Markt', medieval: 'Handelshaus' },
     describe: (value) => `+${value} Start-Coins`,
     levels: [
-      { cost: 100, value: 30 },
-      { cost: 220, value: 60 },
-      { cost: 380, value: 100 },
+      { cost: 100, value: 30, era: 'stone' },
+      { cost: 220, value: 60, era: 'stone' },
+      { cost: 380, value: 100, era: 'stone' },
+      { cost: 500, value: 140, era: 'bronze' },
+      { cost: 650, value: 180, era: 'bronze' },
+      { cost: 850, value: 230, era: 'medieval' },
+      { cost: 1050, value: 300, era: 'medieval' },
     ],
   },
 };

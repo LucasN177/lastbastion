@@ -11,6 +11,7 @@ function level(overrides: Partial<LevelDefinition> = {}): LevelDefinition {
     id: 'test',
     name: 'Test',
     reward: 100,
+    era: 'stone',
     startCoins: 100,
     baseHp: 5,
     path: [

@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { modifiersFor, newSave } from '../core/campaign';
 import { Path } from '../core/path';
-import type { BuildingId, Modifiers } from '../core/types';
+import type { BuildingId, Modifiers, TowerTypeId } from '../core/types';
 import { playGreedy, playScripted, type Action } from './autoplay';
 import { BUILDINGS } from './base';
 import { GAME_HEIGHT, GAME_WIDTH } from './game';
-import { LEVEL_1, LEVEL_2, LEVEL_3, LEVELS } from './levels';
+import { BRONZE_1, BRONZE_2, BRONZE_3, LEVEL_1, LEVEL_2, LEVEL_3, LEVELS, MEDIEVAL_1, MEDIEVAL_2, MEDIEVAL_3 } from './levels';
+import { eraIndex } from './eras';
 
 const WEAK_BUILD: Action[] = [
   ['s3', 'slingshot'],
@@ -43,11 +44,24 @@ const STRONG_BUILD: Action[] = [
 ];
 
 /** Base upgrade states a player plausibly has at each point of the campaign. */
-const BASE: Record<'none' | 'light' | 'medium', Partial<Record<BuildingId, number>>> = {
+const BASE = {
   none: {},
   light: { palisade: 1, market: 1 },
   medium: { palisade: 2, smithy: 1, market: 2 },
-};
+  /** Just reached the bronze age. */
+  bronzeStart: { palisade: 2, smithy: 1, market: 2 },
+  bronzeMid: { palisade: 3, smithy: 3, market: 3 },
+  /** Just reached the middle ages. */
+  medievalStart: { palisade: 4, smithy: 4, market: 4 },
+  medievalMid: { palisade: 5, smithy: 5, market: 5 },
+} satisfies Record<string, Partial<Record<BuildingId, number>>>;
+
+/** Tower mixes a player of each era plausibly builds. */
+const MIX = {
+  stone: ['slingshot', 'spear', 'fire', 'slingshot', 'spear'],
+  bronze: ['archer', 'catapult', 'archer', 'fire', 'catapult'],
+  medieval: ['crossbow', 'trebuchet', 'crossbow', 'archer', 'catapult'],
+} satisfies Record<string, TowerTypeId[]>;
 
 function modifiers(setup: keyof typeof BASE): Modifiers {
   const save = newSave();
@@ -105,5 +119,35 @@ describe('balancing', () => {
 
   it('level 3 is won with a moderately upgraded base', () => {
     expect(playGreedy(LEVEL_3, modifiers('medium')).status).toBe('won');
+  });
+});
+
+describe('era balancing: new towers and base upgrades are needed, old towers fall behind', () => {
+  const cases = [
+    { level: BRONZE_1, base: 'bronzeStart', old: 'stone', current: 'bronze' },
+    { level: BRONZE_2, base: 'bronzeMid', old: 'stone', current: 'bronze', oldBase: 'bronzeStart' },
+    { level: BRONZE_3, base: 'bronzeMid', old: 'stone', current: 'bronze' },
+    { level: MEDIEVAL_1, base: 'medievalStart', old: 'bronze', current: 'medieval' },
+    { level: MEDIEVAL_2, base: 'medievalStart', old: 'bronze', current: 'medieval', oldBase: 'medievalMid' },
+    { level: MEDIEVAL_3, base: 'medievalMid', old: 'bronze', current: 'medieval' },
+  ] as const;
+
+  it.each(cases.map((c) => [c.level.id, c] as const))('%s', (_id, c) => {
+    const won = playGreedy(c.level, modifiers(c.base), MIX[c.current]);
+    expect(won.status).toBe('won');
+    const oldBase = 'oldBase' in c ? c.oldBase : c.base;
+    expect(playGreedy(c.level, modifiers(oldBase), MIX[c.old]).status).toBe('lost');
+  });
+});
+
+describe('campaign order', () => {
+  it('groups levels by era in timeline order', () => {
+    for (let i = 1; i < LEVELS.length; i++) {
+      expect(eraIndex(LEVELS[i]!.era)).toBeGreaterThanOrEqual(eraIndex(LEVELS[i - 1]!.era));
+    }
+  });
+
+  it('has unique level ids', () => {
+    expect(new Set(LEVELS.map((l) => l.id)).size).toBe(LEVELS.length);
   });
 });
