@@ -369,3 +369,10 @@ Amphoren. Mittelalter: Steinmauer mit Tor, Fachwerk-Schmiede, Turm mit Kegeldach
 **Erledigt (Schritt 4, Grundlage):** Sprite-Pipeline nach 7.5. Sie wurde mit einem Test-Atlas im
 Browser geprüft. Es fehlen die eigentlichen Bilder je Ära sowie die Zustände Angriff und
 Sterben.
+
+**Abweichung (Basis):** Die Basis im Level ist kein Sprite, sondern ein 3D-Modell, das live
+gerendert wird (`src/ui/bastion3d.ts`, Modelle aus `art/bastion/`, je Ära eine GLB in
+`public/models/`). Dafür wehen Fahnen, Feuer flackern und rauchen, die Basis blinkt und wackelt
+bei Treffern, raucht unter 60 % und brennt unter 30 % Leben. Sie ist mit ca. 150 × 130 Spielpixeln
+größer als 7.2 vorsieht, ihr Tor sitzt am Wegende. Licht, Schatten und `team`-Blau folgen 7.1 und 7.3.
+Bis three.js und das Modell geladen sind (oder ohne WebGL) zeichnet das Spiel weiter `drawBase`.
