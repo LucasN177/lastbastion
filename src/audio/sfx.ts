@@ -6,6 +6,8 @@ export type SfxName =
   | 'shoot'
   | 'spear'
   | 'fire'
+  | 'gun'
+  | 'cannon'
   | 'hit'
   | 'kill'
   | 'baseHit'
@@ -17,7 +19,7 @@ export type SfxName =
   | 'lost';
 
 /** Minimum seconds between two plays of the same sound, so big waves don't turn into noise. */
-const MIN_GAP: Partial<Record<SfxName, number>> = { shoot: 0.07, spear: 0.08, fire: 0.1, hit: 0.05, kill: 0.06 };
+const MIN_GAP: Partial<Record<SfxName, number>> = { shoot: 0.07, spear: 0.08, fire: 0.1, gun: 0.06, cannon: 0.15, hit: 0.05, kill: 0.06 };
 
 /**
  * Tiny synthesized sound effects via Web Audio: no audio files to download,
@@ -85,6 +87,16 @@ class Sfx {
         break;
       case 'fire':
         this.noise(0.25, 0.3, 500);
+        break;
+      case 'gun':
+        // A sharp crack.
+        this.noise(0.05, 0.3, 3200);
+        this.tone(900, 200, 0.04, 'square', 0.06);
+        break;
+      case 'cannon':
+        // A low boom with a rumble.
+        this.tone(110, 38, 0.45, 'sine', 0.45);
+        this.noise(0.4, 0.3, 600);
         break;
       case 'hit':
         this.tone(180, 90, 0.06, 'triangle', 0.25);

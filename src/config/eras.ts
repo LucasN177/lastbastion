@@ -40,8 +40,20 @@ export const ERAS: readonly EraDefinition[] = [
     color: 0x7a7a8c,
     theme: { grass: 0x41693a, grassDark: 0x34582e, path: 0x8f8a80, pathEdge: 0x66625a },
   },
-  { id: 'gunpowder', name: 'Schwarzpulver', advanceCost: 2000, color: 0x5a4632, theme: GREEN },
-  { id: 'industrial', name: 'Industrialisierung', advanceCost: 4000, color: 0x6e6e6e, theme: GREEN },
+  {
+    id: 'gunpowder',
+    name: 'Schwarzpulver',
+    advanceCost: 2000,
+    color: 0x5a4632,
+    theme: { grass: 0x56713f, grassDark: 0x475f34, path: 0x9a8a6a, pathEdge: 0x6f6248 },
+  },
+  {
+    id: 'industrial',
+    name: 'Industrialisierung',
+    advanceCost: 4000,
+    color: 0x6e6e6e,
+    theme: { grass: 0x5d6650, grassDark: 0x4c5442, path: 0x6f6862, pathEdge: 0x4a4541 },
+  },
   { id: 'modern', name: 'Moderne', advanceCost: 8000, color: 0x3c5a3c, theme: GREEN },
   { id: 'future', name: 'Zukunft', advanceCost: 15000, color: 0x2ad4ff, theme: GREEN },
 ];

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BRONZE_UI, MEDIEVAL_UI, STONE_UI, themeForEra, type UiTheme } from './theme';
+import { BRONZE_UI, GUNPOWDER_UI, INDUSTRIAL_UI, MEDIEVAL_UI, STONE_UI, themeForEra, type UiTheme } from './theme';
 
 /** WCAG relative luminance of a colour number or '#rrggbb'. */
 function luminance(color: number | string): number {
@@ -21,6 +21,8 @@ describe('UI themes', () => {
     ['stone', STONE_UI],
     ['bronze', BRONZE_UI],
     ['medieval', MEDIEVAL_UI],
+    ['gunpowder', GUNPOWDER_UI],
+    ['industrial', INDUSTRIAL_UI],
   ] as [string, UiTheme][])('%s meets the contrast rules of DESIGN.md', (_name, theme) => {
     for (const surface of [theme.panel, theme.panelRaised, theme.bg]) {
       expect(contrast(theme.text, surface)).toBeGreaterThanOrEqual(surface === theme.panelRaised ? 4.5 : 7);
@@ -34,6 +36,6 @@ describe('UI themes', () => {
   it('falls back to the latest earlier theme for eras without their own', () => {
     expect(themeForEra('stone')).toBe(STONE_UI);
     expect(themeForEra('medieval')).toBe(MEDIEVAL_UI);
-    expect(themeForEra('future')).toBe(MEDIEVAL_UI);
+    expect(themeForEra('future')).toBe(INDUSTRIAL_UI);
   });
 });

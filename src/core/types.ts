@@ -16,7 +16,15 @@ export type EnemyTypeId =
   | 'horseman'
   | 'knight'
   | 'ram'
-  | 'siegeTower';
+  | 'siegeTower'
+  | 'musketeer'
+  | 'pikeman'
+  | 'cuirassier'
+  | 'bombard'
+  | 'infantry'
+  | 'dragoon'
+  | 'steamTank'
+  | 'zeppelin';
 export type TowerTypeId =
   | 'slingshot'
   | 'spear'
@@ -25,12 +33,18 @@ export type TowerTypeId =
   | 'catapult'
   | 'crossbow'
   | 'trebuchet'
+  | 'musket'
+  | 'cannon'
+  | 'gatling'
+  | 'howitzer'
   | 'camp'
   | 'spearmen'
-  | 'knights';
+  | 'knights'
+  | 'landsknechte'
+  | 'riflemen';
 
 /** How a projectile is drawn. */
-export type ProjectileStyle = 'stone' | 'spear' | 'fire' | 'arrow' | 'boulder' | 'bolt';
+export type ProjectileStyle = 'stone' | 'spear' | 'fire' | 'arrow' | 'boulder' | 'bolt' | 'ball' | 'shot';
 
 /** Stich (pierce), Wucht (blunt), Feuer (fire). Later eras add explosive and energy. */
 export type DamageType = 'pierce' | 'blunt' | 'fire';
@@ -172,7 +186,7 @@ export interface Modifiers {
 
 // --- Abilities ---------------------------------------------------------------
 
-export type AbilityId = 'rockfall' | 'fireArrows' | 'portcullis';
+export type AbilityId = 'rockfall' | 'fireArrows' | 'portcullis' | 'powderKeg' | 'shrapnel';
 
 /** An active ability the player aims at a point on the map. */
 export interface AbilityDefinition {
@@ -210,7 +224,17 @@ export type ResearchId =
   | 'temperedSteel'
   | 'watchtowers'
   | 'chivalry'
-  | 'portcullisMastery';
+  | 'portcullisMastery'
+  | 'grapeshot'
+  | 'rifling'
+  | 'incendiaryShot'
+  | 'pikeSquares'
+  | 'powderMills'
+  | 'steelShells'
+  | 'precisionBarrels'
+  | 'telegraph'
+  | 'trenches'
+  | 'timeFuzes';
 
 /** One node of an era's research tree, bought with campaign coins. */
 export interface ResearchDefinition {

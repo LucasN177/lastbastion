@@ -222,6 +222,11 @@ export class GameScene extends Phaser.Scene {
     this.input.on('pointermove', onMove);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.input.off('pointermove', onMove));
 
+    // Escape always opens the pause menu, a second press continues.
+    const onEscape = () => (this.pauseMenu ? this.closePauseMenu() : this.openPauseMenu());
+    this.input.keyboard?.on('keydown-ESC', onEscape);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.input.keyboard?.off('keydown-ESC', onEscape));
+
     // Pause automatically when the app goes to the background (home button, call, tab switch).
     const onVisibility = () => {
       if (!document.hidden) return;
@@ -428,7 +433,9 @@ export class GameScene extends Phaser.Scene {
       this.speedButton.setPosition(right - 350, y);
       pause.setPosition(right - 460, y);
       const abilitiesEnd = this.sim.abilities.length > 0 ? ABILITY_X + (this.sim.abilities.length - 1) * ABILITY_STEP + 40 : 380;
-      this.waveText.setPosition((left + abilitiesEnd + right - 510) / 2, y);
+      // Four or more abilities leave no room in the bar: the wave count moves under the wave button.
+      if (this.sim.abilities.length > 3) this.waveText.setPosition(right - 140, top + HUD_HEIGHT + 26).setFontSize(fontPx('body')).setStroke(css(SIGNAL.shadow), 4);
+      else this.waveText.setPosition((left + abilitiesEnd + right - 510) / 2, y);
     });
     this.createAbilityBar();
   }
@@ -524,7 +531,7 @@ export class GameScene extends Phaser.Scene {
 
   private abilityEffect(ability: AbilityDefinition, x: number, y: number): void {
     this.cameras.main.shake(200, 0.004);
-    this.particles.ring(x, y, ability.radius, ability.id === 'fireArrows' ? ART.flame : ART.ash);
+    this.particles.ring(x, y, ability.radius, ability.id === 'fireArrows' || ability.id === 'powderKeg' ? ART.flame : ART.ash);
     const scatter = (count: number, draw: (px: number, py: number) => void) => {
       for (let i = 0; i < count; i++) {
         const angle = Math.random() * Math.PI * 2;
@@ -540,6 +547,15 @@ export class GameScene extends Phaser.Scene {
       case 'fireArrows':
         sfx.play('fire');
         scatter(14, (px, py) => this.particles.burst(px, py, Math.random() < 0.5 ? ART.flame : ART.ember, 5, 120, 3.5, 0.7));
+        break;
+      case 'powderKeg':
+        sfx.play('cannon');
+        scatter(16, (px, py) => this.particles.burst(px, py, Math.random() < 0.5 ? ART.flame : ART.ember, 6, 180, 4, 0.7));
+        scatter(6, (px, py) => this.particles.burst(px, py, ART.ash, 5, 90, 6, 1));
+        break;
+      case 'shrapnel':
+        sfx.play('cannon');
+        scatter(18, (px, py) => this.particles.burst(px, py, Math.random() < 0.6 ? ART.iron : ART.ember, 4, 220, 2.5, 0.45));
         break;
       case 'portcullis': {
         sfx.play('baseHit');
@@ -618,7 +634,8 @@ export class GameScene extends Phaser.Scene {
     const cardW = 168;
     const cardH = 168;
     const gap = 12;
-    const columns = Math.min(4, towers.length);
+    // Two wide rows instead of three tall ones once the later eras bring many towers.
+    const columns = Math.min(towers.length > 8 ? 6 : 4, towers.length);
     const rows = Math.ceil(towers.length / columns);
     const width = columns * cardW + (columns - 1) * gap;
     const height = rows * cardH + (rows - 1) * gap;
@@ -841,6 +858,7 @@ export class GameScene extends Phaser.Scene {
   private openPauseMenu(): void {
     if (this.pauseMenu || this.sim.isOver) return;
     this.closePopup();
+    if (this.aiming) this.cancelAim();
     this.paused = true;
     const cx = GAME_WIDTH / 2;
     const cy = GAME_HEIGHT / 2;

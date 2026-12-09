@@ -8,7 +8,7 @@ import { sfx } from './sfx';
  * No files to download, and it never repeats exactly.
  */
 
-type Voice = 'pluck' | 'lyre' | 'flute';
+type Voice = 'pluck' | 'lyre' | 'flute' | 'organ';
 
 interface Mood {
   bpm: number;
@@ -28,6 +28,10 @@ const MOODS: Partial<Record<EraId, Mood>> = {
   bronze: { bpm: 92, root: 196, scale: [0, 1, 4, 5, 7, 8, 10], voice: 'lyre', drums: [2, 0, 1, 0, 0, 1, 1, 0, 2, 0, 1, 0, 1, 0, 0, 0] },
   // Recorder in Dorian over a slow march.
   medieval: { bpm: 76, root: 293.7, scale: [0, 2, 3, 5, 7, 9, 10], voice: 'flute', drums: [2, 0, 0, 0, 1, 0, 0, 0, 2, 0, 0, 0, 1, 0, 1, 0] },
+  // Fife and drum: a brisk major march.
+  gunpowder: { bpm: 104, root: 349.2, scale: [0, 2, 4, 5, 7, 9, 11], voice: 'flute', drums: [2, 0, 1, 1, 2, 0, 1, 0, 2, 0, 1, 1, 2, 1, 2, 0] },
+  // A reedy organ over a machine-like beat, harmonic minor.
+  industrial: { bpm: 112, root: 164.8, scale: [0, 2, 3, 5, 7, 8, 11], voice: 'organ', drums: [2, 0, 1, 0, 2, 0, 1, 0, 2, 0, 1, 0, 2, 1, 1, 1] },
 };
 
 /** The mood of an era; eras without their own use the latest earlier one. */
@@ -150,6 +154,19 @@ class Music {
         tail = filter;
         gain.gain.setValueAtTime(0.08, time);
         gain.gain.exponentialRampToValueAtTime(0.001, time + 0.9);
+        break;
+      }
+      case 'organ': {
+        osc.type = 'square';
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.value = 1400;
+        gain.connect(filter);
+        tail = filter;
+        gain.gain.setValueAtTime(0.001, time);
+        gain.gain.exponentialRampToValueAtTime(0.05, time + 0.03);
+        gain.gain.setValueAtTime(0.05, time + length * 0.8);
+        gain.gain.exponentialRampToValueAtTime(0.001, time + length + 0.1);
         break;
       }
       case 'flute': {

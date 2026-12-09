@@ -239,6 +239,23 @@ Erledigt:
   (`Path.placeAt`), Zielsuche und Schleifen ohne Listenkopien, Blickrichtung ohne neue Keys pro
   Frame. Gleicher Spielablauf, in einer Medieval-Simulation rund 30 % weniger GC-Läufe.
 
+### Zeitalter Schwarzpulver und Industrialisierung ✅
+
+- Je drei Level: Schwarzpulver „Die Schanze“, „Der Hafen“, „Die Zitadelle“; Industrialisierung
+  „Die Fabrik“, „Die Eisenbahn“, „Das Stahlwerk“. Die Kampagne endet vorerst mit dem Stahlwerk.
+- Türme: Musketenturm (Stich), Kanone (Wucht, Fläche), Landsknechte (Truppen); Gatling (Stich,
+  schnell), Haubitze (Wucht, Fläche, weit), Schützengraben (Truppen).
+- Gegner: Musketier, Pikenier, Kürassier, Boss Bombarde; Infanterie, Dragoner, Dampfpanzer, Boss
+  Zeppelin. Fähigkeiten Pulverfass (Feuer + Brand) und Schrapnell (Stich + Betäubung), je fünf
+  Forschungen, zwei Gebäudestufen je Ära mit neuen Namen, Karten-, Musik- und UI-Themes.
+- Das Baumenü zeigt ab neun Türmen zwei Reihen à sechs, die Wellenanzeige rutscht ab vier
+  Fähigkeiten unter den Wellenknopf.
+- Die 3D-Bastion nutzt für beide Ären das Mittelalter-Modell, bis eigene Modelle mit Blender
+  gebaut sind (`art/bastion/bastion.py`). Die 2D-Gebäude haben eigene Zeichnungen.
+- Balancing-Erkenntnis: Bosse und Panzer mit starker Stich-Resistenz machten die Stich-Türme der
+  eigenen Ära wertlos und das Spiel ohne Forschung unschaffbar; die Resistenzen sind abgeschwächt.
+  Der Simulator kauft im Modus „ohne Forschung“ keine Forschung mehr.
+
 Offen:
 - Echte Grafik (Bilder für die Atlanten), Tests auf mehreren Geräten
 

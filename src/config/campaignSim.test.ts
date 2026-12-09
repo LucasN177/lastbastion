@@ -9,7 +9,7 @@ describe('campaign simulation', () => {
 
   it('finishes the campaign', () => {
     expect(run.finished).toBe(true);
-    expect(run.attempts.length).toBeLessThanOrEqual(20);
+    expect(run.attempts.length).toBeLessThanOrEqual(30);
   });
 
   it('never walls the player: every level falls within a few tries', () => {
@@ -23,16 +23,17 @@ describe('campaign simulation', () => {
     const firstWins = LEVELS.map((level) => run.attempts.find((a) => a.level === level.id && a.won)!);
     expect(firstWins.filter((a) => a.stars === 3).length).toBeLessThanOrEqual(4);
     // The first level of every era is a step up.
-    for (const era of ['stone', 'bronze', 'medieval']) {
+    for (const era of ['stone', 'bronze', 'medieval', 'gunpowder', 'industrial']) {
       const opener = LEVELS.find((l) => l.era === era)!;
       expect(firstWins.find((a) => a.level === opener.id)!.stars, opener.id).toBeLessThanOrEqual(2);
     }
   });
 
   it('can be finished without research, just slower', () => {
-    const plain = simulateCampaign(80, { abilities: true, research: false });
+    const plain = simulateCampaign(120, { abilities: true, research: false });
     expect(plain.finished).toBe(true);
-  });
+    // Plays the whole campaign again, up to 120 levels: several seconds on a slow CI runner.
+  }, 30_000);
 
   it('uses the research tree', () => {
     expect(run.save.research.length).toBeGreaterThanOrEqual(6);
