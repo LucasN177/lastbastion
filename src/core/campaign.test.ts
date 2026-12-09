@@ -1,3 +1,6 @@
+import { ABILITIES } from '../config/abilities';
+import { RESEARCH } from '../config/research';
+import { baseModifiers } from './game';
 import { describe, expect, it } from 'vitest';
 import { BUILDINGS } from '../config/base';
 import {
@@ -6,7 +9,9 @@ import {
   buildingUpgradeCost,
   checkEraAdvance,
   isLevelUnlocked,
+  buyResearch,
   migrate,
+  researchState,
   modifiersFor,
   newSave,
   recordResult,
@@ -103,9 +108,9 @@ describe('base buildings', () => {
 
   it('turns building levels into in-level modifiers', () => {
     const save = newSave();
-    expect(modifiersFor(save, BUILDINGS)).toEqual({ damage: 1, bonusBaseHp: 0, bonusStartCoins: 0, troopHp: 1 });
+    expect(modifiersFor(save, BUILDINGS)).toEqual(baseModifiers());
     save.buildings = { palisade: 2, smithy: 1, market: 3, barracks: 2 };
-    expect(modifiersFor(save, BUILDINGS)).toEqual({ damage: 1.1, bonusBaseHp: 10, bonusStartCoins: 100, troopHp: 1.15 });
+    expect(modifiersFor(save, BUILDINGS)).toMatchObject({ damage: 1.1, bonusBaseHp: 10, bonusStartCoins: 100, troopHp: 1.15 });
   });
 });
 
@@ -118,7 +123,7 @@ describe('migrate', () => {
 
   it('keeps valid data and repairs invalid fields', () => {
     const save = migrate({ version: 1, coins: 42.7, levels: { a: { stars: 2, wins: 1 } }, buildings: 'x', era: 'stone' });
-    expect(save).toEqual({ version: 1, coins: 42, levels: { a: { stars: 2, wins: 1 } }, buildings: {}, era: 'stone' });
+    expect(save).toEqual({ version: SAVE_VERSION, coins: 42, levels: { a: { stars: 2, wins: 1 } }, buildings: {}, era: 'stone', research: [] });
   });
 
   it('survives a JSON round trip', () => {
@@ -186,5 +191,43 @@ describe('eras', () => {
 
   it('repairs an unknown era in a save', () => {
     expect(migrate({ version: 1, coins: 0, levels: {}, buildings: {}, era: 'steam' }).era).toBe('stone');
+  });
+});
+
+describe('research', () => {
+  const node = (id: string) => RESEARCH.find((r) => r.id === id)!;
+
+  it('needs the era, the parent node and the coins', () => {
+    const save = newSave();
+    save.coins = 1000;
+    expect(researchState(save, node('counterweights'))).toBe('eraLocked');
+    expect(buyResearch(save, node('lookouts'))).toEqual({ ok: false, reason: 'requires' });
+    expect(buyResearch(save, node('flintTips'))).toEqual({ ok: true });
+    expect(buyResearch(save, node('flintTips'))).toEqual({ ok: false, reason: 'done' });
+    expect(buyResearch(save, node('lookouts'))).toEqual({ ok: true });
+    expect(save.coins).toBe(1000 - 120 - 220);
+    save.coins = 0;
+    expect(buyResearch(save, node('pitch'))).toEqual({ ok: false, reason: 'notEnoughCoins' });
+  });
+
+  it('turns research and the era into modifiers and abilities', () => {
+    const save = newSave();
+    save.research = ['flintTips', 'lookouts', 'heavyStones', 'rockfallMastery'];
+    const all = Object.values(ABILITIES);
+    const m = modifiersFor(save, BUILDINGS, RESEARCH, all);
+    expect(m.typeDamage).toEqual({ pierce: 1.15, blunt: 1.15, fire: 1 });
+    expect(m.range).toBeCloseTo(1.08);
+    expect(m.abilityPower).toBeCloseTo(1.25);
+    expect(m.abilities).toEqual(['rockfall']);
+    save.era = 'medieval';
+    expect(modifiersFor(save, BUILDINGS, RESEARCH, all).abilities).toEqual(['rockfall', 'fireArrows', 'portcullis']);
+  });
+
+  it('has a valid tree: unique ids, parents of the same era, unique positions', () => {
+    const ids = new Set(RESEARCH.map((r) => r.id));
+    expect(ids.size).toBe(RESEARCH.length);
+    const positions = new Set(RESEARCH.map((r) => `${r.era}:${r.row}:${r.column}`));
+    expect(positions.size).toBe(RESEARCH.length);
+    for (const r of RESEARCH) for (const parent of r.requires) expect(node(parent).era).toBe(r.era);
   });
 });

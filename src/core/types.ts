@@ -142,12 +142,83 @@ export interface BuildingDefinition {
   levels: BuildingLevel[];
 }
 
-/** Permanent bonuses from the base that apply inside every level. */
+/**
+ * Everything the bastion brings into a level: permanent bonuses from buildings
+ * and research, and the abilities its era unlocks.
+ */
 export interface Modifiers {
-  /** Multiplier on all tower damage. */
+  /** Multiplier on all tower and soldier damage. */
   damage: number;
+  /** Extra multiplier per damage type. */
+  typeDamage: Record<DamageType, number>;
+  /** Multiplier on tower range. */
+  range: number;
   bonusBaseHp: number;
   bonusStartCoins: number;
   /** Multiplier on soldier hit points. */
   troopHp: number;
+  /** Extra multiplier on soldier damage. */
+  troopDamage: number;
+  /** Multiplier on ability damage, burn and stun duration. */
+  abilityPower: number;
+  /** Multiplier on ability cooldowns (below 1 = faster). */
+  abilityCooldown: number;
+  abilities: AbilityId[];
+}
+
+// --- Abilities ---------------------------------------------------------------
+
+export type AbilityId = 'rockfall' | 'fireArrows' | 'portcullis';
+
+/** An active ability the player aims at a point on the map. */
+export interface AbilityDefinition {
+  id: AbilityId;
+  name: string;
+  description: string;
+  /** Era in which the ability becomes available. */
+  era: EraId;
+  /** Seconds between two uses. */
+  cooldown: number;
+  radius: number;
+  /** Instant damage to every enemy in the radius. */
+  damage: number;
+  damageType: DamageType;
+  /** Damage over time applied to every enemy hit. */
+  burn?: { dps: number; duration: number };
+  /** Seconds the enemies hit cannot move. */
+  stun?: number;
+}
+
+// --- Research ----------------------------------------------------------------
+
+export type ResearchId =
+  | 'heavyStones'
+  | 'flintTips'
+  | 'pitch'
+  | 'lookouts'
+  | 'rockfallMastery'
+  | 'counterweights'
+  | 'bronzeTips'
+  | 'oiledArrows'
+  | 'drill'
+  | 'fireArrowsMastery'
+  | 'ironShot'
+  | 'temperedSteel'
+  | 'watchtowers'
+  | 'chivalry'
+  | 'portcullisMastery';
+
+/** One node of an era's research tree, bought with campaign coins. */
+export interface ResearchDefinition {
+  id: ResearchId;
+  era: EraId;
+  name: string;
+  description: string;
+  cost: number;
+  /** Nodes that must be researched first. */
+  requires: ResearchId[];
+  /** Position in the tree: row 0 is the root row. */
+  row: number;
+  column: number;
+  apply: (modifiers: Modifiers) => void;
 }

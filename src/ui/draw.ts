@@ -1,6 +1,6 @@
 import type Phaser from 'phaser';
 import type { Enemy } from '../core/game';
-import type { EnemyTypeId, TowerTypeId } from '../core/types';
+import type { AbilityId, EnemyTypeId, TowerTypeId } from '../core/types';
 
 /** Draws a tower icon centred on (x, y). Used on the map and in menus. */
 export function drawTower(g: Phaser.GameObjects.Graphics, id: TowerTypeId, x: number, y: number, scale = 1): void {
@@ -140,6 +140,31 @@ export function drawSoldier(g: Phaser.GameObjects.Graphics, kind: TowerTypeId, x
 }
 
 /** A small banner marking a rally point. */
+/** Icons for the round ability buttons, centred on (x, y), about 50 px wide. */
+export function drawAbilityIcon(g: Phaser.GameObjects.Graphics, id: AbilityId, x: number, y: number): void {
+  switch (id) {
+    case 'rockfall':
+      g.fillStyle(0x6f6a60).fillCircle(x - 10, y + 8, 11);
+      g.fillStyle(0x8a8378).fillCircle(x + 10, y + 4, 13).fillCircle(x - 2, y - 12, 9);
+      g.lineStyle(2, 0xd7ccc8, 0.8).lineBetween(x + 18, y - 22, x + 12, y - 12).lineBetween(x - 14, y - 24, x - 8, y - 16);
+      break;
+    case 'fireArrows':
+      for (const dx of [-12, 0, 12]) {
+        g.lineStyle(3, 0xa1887f).lineBetween(x + dx - 6, y + 16, x + dx + 6, y - 12);
+        g.fillStyle(0xf28c28).fillTriangle(x + dx + 1, y - 10, x + dx + 11, y - 14, x + dx + 8, y - 24);
+        g.fillStyle(0xffd54f).fillCircle(x + dx + 7, y - 16, 3);
+      }
+      break;
+    case 'portcullis':
+      g.lineStyle(4, 0x9e9e9e);
+      for (let i = -2; i <= 2; i++) g.lineBetween(x + i * 9, y - 20, x + i * 9, y + 18);
+      for (let i = -1; i <= 1; i++) g.lineBetween(x - 20, y + i * 12, x + 20, y + i * 12);
+      g.fillStyle(0x9e9e9e);
+      for (let i = -2; i <= 2; i++) g.fillTriangle(x + i * 9 - 3, y + 18, x + i * 9 + 3, y + 18, x + i * 9, y + 24);
+      break;
+  }
+}
+
 export function drawRallyFlag(g: Phaser.GameObjects.Graphics, x: number, y: number, color: number, alpha = 1): void {
   g.lineStyle(2, 0x3a2a1c, alpha).lineBetween(x, y + 6, x, y - 22);
   g.fillStyle(color, alpha).fillTriangle(x, y - 22, x + 14, y - 17, x, y - 12);

@@ -1,5 +1,7 @@
 import { Path, type Point } from './path';
 import type {
+  AbilityDefinition,
+  AbilityId,
   DamageType,
   EnemyType,
   EnemyTypeId,
@@ -34,6 +36,9 @@ const FORMATION: readonly Point[] = [
   { x: 15, y: 12 },
 ];
 
+/** Bosses are only stunned for this share of an ability's stun time. */
+export const BOSS_STUN_SHARE = 0.4;
+
 /** Melee damage per second an enemy deals to a soldier blocking it. */
 export function enemyMeleeDps(type: EnemyType): number {
   return type.baseDamage * 6 + 3;
@@ -42,6 +47,7 @@ export function enemyMeleeDps(type: EnemyType): number {
 export interface Catalog {
   enemies: Record<EnemyTypeId, EnemyType>;
   towers: Record<TowerTypeId, TowerType>;
+  abilities: Record<AbilityId, AbilityDefinition>;
 }
 
 export interface Enemy {
@@ -53,6 +59,10 @@ export interface Enemy {
   distance: number;
   x: number;
   y: number;
+  /** Seconds the enemy still cannot move. */
+  stunLeft: number;
+  /** Fire damage over time from an ability. */
+  burn?: { dps: number; left: number };
   /** Id of the soldier holding this enemy in melee; blocked enemies stand still. */
   blockedBy?: number;
 }
@@ -118,6 +128,7 @@ export type GameEvent =
   | { type: 'soldierSpawned'; soldier: Soldier }
   | { type: 'soldierDied'; soldier: Soldier }
   | { type: 'rallyMoved'; tower: Tower }
+  | { type: 'abilityUsed'; ability: AbilityDefinition; x: number; y: number }
   | { type: 'waveStarted'; wave: number }
   | { type: 'waveCleared'; wave: number; bonus: number }
   | { type: 'won' }
@@ -126,6 +137,7 @@ export type GameEvent =
 type Failure<R extends string> = { ok: false; reason: R };
 export type BuildResult = { ok: true; tower: Tower } | Failure<'occupied' | 'unknownSlot' | 'notEnoughCoins' | 'gameOver'>;
 export type RallyResult = { ok: true; point: Point } | Failure<'noTower' | 'notBarracks' | 'offPath' | 'outOfRange'>;
+export type AbilityResult = { ok: true } | Failure<'unavailable' | 'cooldown' | 'notRunning'>;
 export type UpgradeResult = { ok: true; tower: Tower } | Failure<'noTower' | 'maxLevel' | 'notEnoughCoins' | 'gameOver'>;
 
 /** Coins awarded for clearing wave number `wave` (1-based). */
@@ -150,7 +162,35 @@ export function sellValue(tower: Tower): number {
   return Math.floor(tower.invested * SELL_REFUND);
 }
 
-export const NO_MODIFIERS: Modifiers = { damage: 1, bonusBaseHp: 0, bonusStartCoins: 0, troopHp: 1 };
+/** A fresh, mutable set of neutral modifiers. */
+export function baseModifiers(): Modifiers {
+  return {
+    damage: 1,
+    typeDamage: { pierce: 1, blunt: 1, fire: 1 },
+    range: 1,
+    bonusBaseHp: 0,
+    bonusStartCoins: 0,
+    troopHp: 1,
+    troopDamage: 1,
+    abilityPower: 1,
+    abilityCooldown: 1,
+    abilities: [],
+  };
+}
+
+export const NO_MODIFIERS: Readonly<Modifiers> = baseModifiers();
+
+/** An ability's values after research bonuses. */
+export function abilityStats(ability: AbilityDefinition, modifiers: Modifiers): AbilityDefinition {
+  const power = modifiers.abilityPower;
+  return {
+    ...ability,
+    cooldown: Math.round(ability.cooldown * modifiers.abilityCooldown),
+    damage: Math.round(ability.damage * power),
+    ...(ability.burn ? { burn: { dps: Math.round(ability.burn.dps * power), duration: ability.burn.duration } } : {}),
+    ...(ability.stun ? { stun: Math.round(ability.stun * power * 10) / 10 } : {}),
+  };
+}
 
 export function isBarracks(type: TowerType): boolean {
   return type.levels[0]!.troops !== undefined;
@@ -177,6 +217,9 @@ export class Game {
   readonly projectiles: Projectile[] = [];
   readonly soldiers: Soldier[] = [];
 
+  /** Seconds until each available ability can be used again. */
+  readonly abilityCooldowns: Partial<Record<AbilityId, number>> = {};
+
   private spawners: { wave: number; spawner: WaveSpawner; remaining: number }[] = [];
   private nextId = 1;
   private events: GameEvent[] = [];
@@ -192,11 +235,46 @@ export class Game {
     this.coins = level.startCoins + modifiers.bonusStartCoins;
     this.maxBaseHp = level.baseHp + modifiers.bonusBaseHp;
     this.baseHp = this.maxBaseHp;
+    for (const id of modifiers.abilities) this.abilityCooldowns[id] = 0;
   }
 
-  /** Damage per shot including base bonuses. */
+  /** Damage per shot (or per soldier blow) including base and research bonuses. */
   towerDamage(tower: Tower): number {
-    return Math.round(towerStats(tower).damage * this.modifiers.damage * 10) / 10;
+    const m = this.modifiers;
+    const troops = isBarracks(tower.type) ? m.troopDamage : 1;
+    return Math.round(towerStats(tower).damage * m.damage * m.typeDamage[tower.type.damageType] * troops * 10) / 10;
+  }
+
+  /** Range including research bonuses. */
+  towerRange(tower: Tower): number {
+    return this.rangeOf(towerStats(tower).range);
+  }
+
+  rangeOf(baseRange: number): number {
+    return Math.round(baseRange * this.modifiers.range);
+  }
+
+  /** The abilities of this level with their researched values. */
+  get abilities(): AbilityDefinition[] {
+    return this.modifiers.abilities.map((id) => abilityStats(this.catalog.abilities[id], this.modifiers));
+  }
+
+  /** Drops an ability on a point of the map. */
+  useAbility(id: AbilityId, point: Point): AbilityResult {
+    const left = this.abilityCooldowns[id];
+    if (left === undefined) return { ok: false, reason: 'unavailable' };
+    if (this.status !== 'running') return { ok: false, reason: 'notRunning' };
+    if (left > 0) return { ok: false, reason: 'cooldown' };
+    const ability = abilityStats(this.catalog.abilities[id], this.modifiers);
+    this.abilityCooldowns[id] = ability.cooldown;
+    this.events.push({ type: 'abilityUsed', ability, x: point.x, y: point.y });
+    for (const enemy of [...this.enemies]) {
+      if (distance(enemy, point) > ability.radius + enemy.type.radius) continue;
+      if (ability.stun) enemy.stunLeft = Math.max(enemy.stunLeft, ability.stun * (enemy.type.boss ? BOSS_STUN_SHARE : 1));
+      if (ability.burn) enemy.burn = { dps: ability.burn.dps, left: ability.burn.duration };
+      this.hit(enemy, ability.damage, ability.damageType);
+    }
+    return { ok: true };
   }
 
   get totalWaves(): number {
@@ -321,6 +399,7 @@ export class Game {
   update(dt: number = TICK): GameEvent[] {
     if (this.status === 'running') {
       this.spawnEnemies(dt);
+      this.tickAbilities(dt);
       this.updateSoldiers(dt);
       this.moveEnemies(dt);
       this.fireTowers(dt);
@@ -340,7 +419,7 @@ export class Game {
       for (const typeId of entry.spawner.update(dt)) {
         const type = this.catalog.enemies[typeId];
         const start = this.path.positionAt(0);
-        const enemy: Enemy = { id: this.nextId++, type, hp: type.hp, distance: 0, ...start, wave: entry.wave };
+        const enemy: Enemy = { id: this.nextId++, type, hp: type.hp, distance: 0, ...start, wave: entry.wave, stunLeft: 0 };
         this.enemies.push(enemy);
         this.events.push({ type: 'enemySpawned', enemy });
       }
@@ -349,6 +428,10 @@ export class Game {
 
   private moveEnemies(dt: number): void {
     for (const enemy of [...this.enemies]) {
+      if (enemy.stunLeft > 0) {
+        enemy.stunLeft = Math.max(0, enemy.stunLeft - dt);
+        continue;
+      }
       if (enemy.blockedBy !== undefined) continue;
       enemy.distance += enemy.type.speed * dt;
       Object.assign(enemy, this.path.positionAt(enemy.distance));
@@ -366,7 +449,7 @@ export class Game {
       tower.cooldownLeft = Math.max(0, tower.cooldownLeft - dt);
       if (tower.cooldownLeft > 0) continue;
       const stats = towerStats(tower);
-      const target = this.findTarget(tower, stats.range);
+      const target = this.findTarget(tower, this.towerRange(tower));
       if (!target) continue;
       tower.cooldownLeft = stats.cooldown;
       const projectile: Projectile = {
@@ -442,11 +525,25 @@ export class Game {
     }
   }
 
-  private hit(enemy: Enemy, baseDamage: number, damageType: DamageType): void {
+  /** Ability cooldowns and burning enemies. */
+  private tickAbilities(dt: number): void {
+    for (const id of Object.keys(this.abilityCooldowns) as AbilityId[]) {
+      this.abilityCooldowns[id] = Math.max(0, this.abilityCooldowns[id]! - dt);
+    }
+    for (const enemy of [...this.enemies]) {
+      if (!enemy.burn) continue;
+      enemy.burn.left -= dt;
+      const dps = enemy.burn.dps;
+      if (enemy.burn.left <= 0) enemy.burn = undefined;
+      this.hit(enemy, dps * dt, 'fire', false);
+    }
+  }
+
+  private hit(enemy: Enemy, baseDamage: number, damageType: DamageType, report = true): void {
     const multiplier = damageMultiplier(enemy.type, damageType);
     const damage = baseDamage * multiplier;
     enemy.hp -= damage;
-    this.events.push({ type: 'enemyHit', enemy, damage, multiplier, damageType });
+    if (report) this.events.push({ type: 'enemyHit', enemy, damage, multiplier, damageType });
     if (enemy.hp <= 0) {
       this.coins += enemy.type.reward;
       this.events.push({ type: 'enemyKilled', enemy, reward: enemy.type.reward });

@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { BaseScene } from './scenes/BaseScene';
 import { BootScene } from './scenes/BootScene';
+import { ResearchScene } from './scenes/ResearchScene';
 import { GameScene } from './scenes/GameScene';
 import { LevelSelectScene } from './scenes/LevelSelectScene';
 import { MenuScene } from './scenes/MenuScene';
@@ -21,7 +22,7 @@ const game = new Phaser.Game({
     mode: Phaser.Scale.NONE,
   },
   input: { activePointers: 2 },
-  scene: [BootScene, MenuScene, LevelSelectScene, BaseScene, GameScene],
+  scene: [BootScene, MenuScene, LevelSelectScene, BaseScene, ResearchScene, GameScene],
 });
 
 installViewport(game, parent);

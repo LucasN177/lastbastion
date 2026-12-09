@@ -198,11 +198,20 @@ Jeder Meilenstein endet mit einer spielbaren, auf GitHub Pages deployten Version
   nicht ersetzt
 - Offen: Heldeneinheit (steuerbar, mit Fähigkeit und Abklingzeit); Truppen für spätere Zeitalter
 
-### M6 – Fähigkeiten, Forschung, Balancing
-- Aktive Fähigkeiten (Steinhagel, Brandpfeile, Artillerieschlag, Orbitallaser)
-- Forschungsbaum innerhalb eines Zeitalters
-- Balancing-Tabellen und ein Headless-Simulator (Vitest/Node), der Level automatisch durchspielt
-  und Schwierigkeit/Coin-Kurven prüft
+### M6 – Fähigkeiten, Forschung, Balancing ✅ (Steinzeit → Mittelalter)
+- Aktive Fähigkeiten in der HUD-Leiste: Steinhagel (Steinzeit, Wucht + kurzes Taumeln),
+  Brandpfeile (Bronzezeit, Feuer + Brand), Fallgitter (Mittelalter, hält Gegner fest);
+  antippen, dann aufs Ziel tippen; Abklingzeit als Kreissektor; Bosse nur kurz betäubt
+- Forschungsbaum: fünf Knoten je Zeitalter (Schaden je Schadensart, Reichweite,
+  Truppen, Fähigkeiten), eigener Bildschirm aus der Bastion, Seiten je Zeitalter
+- Speicherstand v2 (Forschung), v1-Stände werden migriert
+- Kampagnen-Simulator (`src/config/campaignSim.ts`, `npm run balance`): ein Bot spielt die
+  ganze Kampagne, kauft Gebäude und Forschung, steigt auf und nutzt Fähigkeiten. Tests prüfen:
+  Kampagne in ≤ 20 Versuchen, kein Level braucht mehr als 3 Versuche, Ära-Einstiege nicht
+  mit 3 Sternen, auch ohne Forschung schaffbar
+- Erkenntnis aus dem Simulator: Die Mittelalter-Presets der Balancing-Tests waren mit dem
+  Coin-Fluss der Kampagne nicht erreichbar; Presets angepasst, Bronzezeit 1 etwas schwerer
+- Offen: Fähigkeiten für spätere Zeitalter (Artillerieschlag, Orbitallaser)
 
 ### M7 – Politur und Veröffentlichung
 - Echte Grafik (Sprite-Atlanten je Zeitalter), Musik, Soundeinstellungen

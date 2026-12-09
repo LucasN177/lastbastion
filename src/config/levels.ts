@@ -211,9 +211,9 @@ export const BRONZE_1: LevelDefinition = {
   waves: [
     { groups: [{ enemy: 'warrior', count: 8, interval: 1.2 }] },
     { groups: [{ enemy: 'wolf', count: 20, interval: 0.4 }, { enemy: 'warrior', count: 6, interval: 1, delay: 4 }] },
-    { groups: [{ enemy: 'chariot', count: 4, interval: 2 }] },
+    { groups: [{ enemy: 'chariot', count: 7, interval: 1.4 }] },
     { groups: [{ enemy: 'shieldbearer', count: 12, interval: 0.8 }, { enemy: 'warrior', count: 6, interval: 1, delay: 4 }] },
-    { groups: [{ enemy: 'rats', count: 70, interval: 0.08 }, { enemy: 'chariot', count: 6, interval: 1.2, delay: 4 }] },
+    { groups: [{ enemy: 'rats', count: 70, interval: 0.08 }, { enemy: 'chariot', count: 9, interval: 1, delay: 4 }] },
     { groups: [{ enemy: 'warrior', count: 20, interval: 0.6 }, { enemy: 'brute', count: 6, interval: 1.8, delay: 3 }] },
     { groups: [{ enemy: 'chariot', count: 14, interval: 0.8 }, { enemy: 'wolf', count: 20, interval: 0.3, delay: 2 }] },
     { groups: [{ enemy: 'warrior', count: 26, interval: 0.5 }, { enemy: 'shieldbearer', count: 16, interval: 0.6, delay: 4 }] },

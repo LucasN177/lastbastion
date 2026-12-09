@@ -1,10 +1,11 @@
+import { ABILITIES } from '../config/abilities';
 import { describe, expect, it } from 'vitest';
 import { ENEMIES } from '../config/enemies';
 import { TOWERS } from '../config/towers';
-import { Game, TICK, sellValue, towerStats, waveBonus, type GameEvent } from './game';
-import type { EnemyTypeId, LevelDefinition } from './types';
+import { Game, TICK, sellValue, towerStats, waveBonus, type GameEvent , NO_MODIFIERS, baseModifiers } from './game';
+import type { EnemyTypeId, LevelDefinition, Modifiers } from './types';
 
-const catalog = { enemies: ENEMIES, towers: TOWERS };
+const catalog = { enemies: ENEMIES, towers: TOWERS, abilities: ABILITIES };
 
 function level(overrides: Partial<LevelDefinition> = {}): LevelDefinition {
   return {
@@ -38,7 +39,7 @@ function place(game: Game, enemies: { type: EnemyTypeId; distance: number; hp?: 
   game.startNextWave();
   for (const [i, e] of enemies.entries()) {
     const type = ENEMIES[e.type];
-    game.enemies.push({ id: 1000 + i, type, hp: e.hp ?? type.hp, wave: 99, distance: e.distance, ...game.path.positionAt(e.distance) });
+    game.enemies.push({ id: 1000 + i, type, hp: e.hp ?? type.hp, wave: 99, distance: e.distance, stunLeft: 0, ...game.path.positionAt(e.distance) });
   }
 }
 
@@ -231,7 +232,7 @@ describe('troops', () => {
   });
 
   it('adds soldiers and hit points on upgrades and applies the troop bonus', () => {
-    const game = new Game(troopLevel(), catalog, { damage: 1, bonusBaseHp: 0, bonusStartCoins: 0, troopHp: 1.5 });
+    const game = new Game(troopLevel(), catalog, { ...NO_MODIFIERS, troopHp: 1.5 });
     game.build('a', 'camp');
     const tower = game.towerAt('a')!;
     expect(game.soldiersOf(tower)[0]!.maxHp).toBe(180);
@@ -247,5 +248,63 @@ describe('troops', () => {
     place(game, [{ type: 'tribesman', distance: 250 }]);
     const events = run(game, 2);
     expect(events.some((e) => e.type === 'towerFired')).toBe(false);
+  });
+});
+
+describe('abilities', () => {
+  const withAbilities = (): Modifiers => ({ ...baseModifiers(), abilities: ['rockfall', 'fireArrows'] });
+
+  it('only offers the abilities the bastion brings', () => {
+    const game = new Game(level(), catalog, NO_MODIFIERS);
+    expect(game.useAbility('rockfall', { x: 0, y: 0 })).toEqual({ ok: false, reason: 'unavailable' });
+    expect(new Game(level(), catalog, withAbilities()).abilities.map((a) => a.id)).toEqual(['rockfall', 'fireArrows']);
+  });
+
+  it('hits every enemy in the radius, stuns them and starts the cooldown', () => {
+    const game = new Game(level(), catalog, withAbilities());
+    expect(game.useAbility('rockfall', { x: 0, y: 0 })).toEqual({ ok: false, reason: 'notRunning' });
+    place(game, [{ type: 'brute', distance: 300 }, { type: 'brute', distance: 320 }, { type: 'brute', distance: 550 }]);
+    const [a, b, far] = game.enemies;
+    const point = game.path.positionAt(310);
+    expect(game.useAbility('rockfall', point)).toEqual({ ok: true });
+    const events = game.update();
+    expect(events.some((e) => e.type === 'abilityUsed')).toBe(true);
+    const blunt = a!.type.resist?.blunt ?? 1;
+    expect(a!.hp).toBe(a!.type.hp - ABILITIES.rockfall.damage * blunt);
+    expect(b!.hp).toBe(b!.type.hp - ABILITIES.rockfall.damage * blunt);
+    expect(far!.hp).toBe(far!.type.hp);
+    const before = a!.distance;
+    run(game, 0.5);
+    expect(a!.distance).toBe(before);
+    run(game, 0.5);
+    expect(a!.distance).toBeGreaterThan(before);
+    expect(game.useAbility('rockfall', point)).toEqual({ ok: false, reason: 'cooldown' });
+    expect(game.abilityCooldowns.rockfall).toBeCloseTo(ABILITIES.rockfall.cooldown - 1, 0);
+  });
+
+  it('burns enemies over time and pays the reward when they burn down', () => {
+    const game = new Game(level(), catalog, withAbilities());
+    place(game, [{ type: 'brute', distance: 300, hp: 100 }]);
+    const enemy = game.enemies[0]!;
+    const coins = game.coins;
+    game.useAbility('fireArrows', game.path.positionAt(300));
+    expect(enemy.hp).toBe(100 - ABILITIES.fireArrows.damage);
+    run(game, 0.5);
+    expect(enemy.hp).toBeLessThan(100 - ABILITIES.fireArrows.damage);
+    run(game, 1.5);
+    expect(game.enemies).not.toContain(enemy);
+    expect(game.coins).toBeGreaterThan(coins);
+  });
+
+  it('applies research bonuses to abilities, damage types, range and troops', () => {
+    const modifiers: Modifiers = { ...withAbilities(), abilityPower: 1.5, abilityCooldown: 0.5, range: 1.1, typeDamage: { pierce: 1.2, blunt: 1, fire: 1 }, troopDamage: 2 };
+    const game = new Game(level(), catalog, modifiers);
+    const rockfall = game.abilities[0]!;
+    expect([rockfall.damage, rockfall.cooldown, rockfall.stun]).toEqual([ABILITIES.rockfall.damage * 1.5, Math.round(ABILITIES.rockfall.cooldown * 0.5), Math.round(ABILITIES.rockfall.stun! * 15) / 10]);
+    const spear = game.build('a', 'spear');
+    expect(spear.ok).toBe(true);
+    const tower = game.towerAt('a')!;
+    expect(game.towerDamage(tower)).toBeCloseTo(tower.type.levels[0]!.damage * 1.2);
+    expect(game.towerRange(tower)).toBe(Math.round(tower.type.levels[0]!.range * 1.1));
   });
 });

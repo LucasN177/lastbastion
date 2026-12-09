@@ -1,12 +1,22 @@
 import { eraIndex, isEraId, nextEra, type EraDefinition, type EraId } from '../config/eras';
-import type { BuildingDefinition, BuildingId, BuildingLevel, LevelDefinition, Modifiers } from './types';
+import { baseModifiers } from './game';
+import type {
+  AbilityDefinition,
+  BuildingDefinition,
+  BuildingId,
+  BuildingLevel,
+  LevelDefinition,
+  Modifiers,
+  ResearchDefinition,
+  ResearchId,
+} from './types';
 
 /**
  * Campaign progress: everything that persists between levels. Pure logic; the
  * functions mutate the passed save object, persistence lives in `src/storage.ts`.
  */
 
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
 
 export type Stars = 0 | 1 | 2 | 3;
 
@@ -24,6 +34,8 @@ export interface SaveData {
   /** Number of purchased levels per building (0 = not built). */
   buildings: Partial<Record<BuildingId, number>>;
   era: EraId;
+  /** Completed research nodes. */
+  research: ResearchId[];
 }
 
 export interface LevelResult {
@@ -40,7 +52,7 @@ export const REPLAY_SHARE = 0.3;
 export const LOSS_COINS_PER_WAVE = 5;
 
 export function newSave(): SaveData {
-  return { version: SAVE_VERSION, coins: 0, levels: {}, buildings: {}, era: 'stone' };
+  return { version: SAVE_VERSION, coins: 0, levels: {}, buildings: {}, era: 'stone', research: [] };
 }
 
 /**
@@ -51,7 +63,7 @@ export function migrate(raw: unknown): SaveData {
   if (!raw || typeof raw !== 'object') return newSave();
   const data = raw as Partial<SaveData>;
   if (typeof data.version !== 'number' || data.version > SAVE_VERSION) return newSave();
-  // Future migrations go here: if (data.version === 1) { ...; data.version = 2; }
+  // Version 1 had no research yet; the fallback below starts it empty.
   const base = newSave();
   return {
     version: SAVE_VERSION,
@@ -59,6 +71,7 @@ export function migrate(raw: unknown): SaveData {
     levels: isRecord(data.levels) ? data.levels : base.levels,
     buildings: isRecord(data.buildings) ? data.buildings : base.buildings,
     era: isEraId(data.era) ? data.era : base.era,
+    research: Array.isArray(data.research) ? data.research.filter((id) => typeof id === 'string') : base.research,
   };
 }
 
@@ -191,13 +204,46 @@ export function troopsUnlocked(save: SaveData): boolean {
   return buildingLevel(save, 'barracks') > 0;
 }
 
-export function modifiersFor(save: SaveData, buildings: Record<BuildingId, BuildingDefinition>): Modifiers {
-  return {
-    damage: 1 + buildingValue(save, buildings.smithy),
-    bonusBaseHp: buildingValue(save, buildings.palisade),
-    bonusStartCoins: buildingValue(save, buildings.market),
-    troopHp: 1 + buildingValue(save, buildings.barracks),
-  };
+/**
+ * Everything the bastion brings into a level: building bonuses, completed
+ * research and the abilities of every era reached so far.
+ */
+export function modifiersFor(
+  save: SaveData,
+  buildings: Record<BuildingId, BuildingDefinition>,
+  research: readonly ResearchDefinition[] = [],
+  abilities: readonly AbilityDefinition[] = [],
+): Modifiers {
+  const modifiers = baseModifiers();
+  modifiers.damage += buildingValue(save, buildings.smithy);
+  modifiers.bonusBaseHp += buildingValue(save, buildings.palisade);
+  modifiers.bonusStartCoins += buildingValue(save, buildings.market);
+  modifiers.troopHp += buildingValue(save, buildings.barracks);
+  for (const node of research) if (save.research.includes(node.id)) node.apply(modifiers);
+  modifiers.abilities = abilities.filter((a) => hasReachedEra(save, a.era)).map((a) => a.id);
+  return modifiers;
+}
+
+// --- Research ----------------------------------------------------------------
+
+export type ResearchState = 'done' | 'available' | 'requires' | 'eraLocked';
+
+export function researchState(save: SaveData, node: ResearchDefinition): ResearchState {
+  if (save.research.includes(node.id)) return 'done';
+  if (!hasReachedEra(save, node.era)) return 'eraLocked';
+  if (!node.requires.every((id) => save.research.includes(id))) return 'requires';
+  return 'available';
+}
+
+export type ResearchResult = { ok: true } | { ok: false; reason: Exclude<ResearchState, 'available'> | 'notEnoughCoins' };
+
+export function buyResearch(save: SaveData, node: ResearchDefinition): ResearchResult {
+  const state = researchState(save, node);
+  if (state !== 'available') return { ok: false, reason: state };
+  if (save.coins < node.cost) return { ok: false, reason: 'notEnoughCoins' };
+  save.coins -= node.cost;
+  save.research.push(node.id);
+  return { ok: true };
 }
 
 /** The building's name in the given era: the entry of the latest era up to it. */

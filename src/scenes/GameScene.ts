@@ -21,17 +21,22 @@ import {
   type Tower,
 } from '../core/game';
 import { modifiersFor, recordResult, troopsUnlocked, type RecordedResult } from '../core/campaign';
+import { ABILITIES } from '../config/abilities';
+import { RESEARCH } from '../config/research';
 import { Path } from '../core/path';
-import type { BuildSlot, DamageType, TowerTypeId } from '../core/types';
+import type { AbilityDefinition, AbilityId, BuildSlot, DamageType, TowerTypeId } from '../core/types';
 import { loadGame, saveGame } from '../storage';
 import { Button } from '../ui/Button';
-import { drawEnemy, drawLevelPips, drawRallyFlag, drawSoldier, drawTower } from '../ui/draw';
+import { drawAbilityIcon, drawEnemy, drawLevelPips, drawRallyFlag, drawSoldier, drawTower } from '../ui/draw';
 import { FloatingTexts, Particles } from '../ui/effects';
 import { COLORS, FONT_SANS, FONT_SERIF, MIN_TOUCH } from '../ui/theme';
 import { attachViewport, computeView, type View } from '../ui/viewport';
 import { addBlocker, CoinLabel, starsText } from '../ui/widgets';
 
 const HUD_HEIGHT = 72;
+/** Ability buttons in the HUD bar: x of the first one and spacing. */
+const ABILITY_X = 410;
+const ABILITY_STEP = 70;
 const SLOT_RADIUS = 30;
 const SPEEDS = [1, 2] as const;
 
@@ -42,6 +47,15 @@ const IMPACT_COLORS: Record<DamageType, number[]> = {
   pierce: [0xd7c9a8, 0x9c8b6e],
   fire: [0xffd54f, 0xf28c28, 0xe25822],
 };
+
+interface AbilityView {
+  ability: AbilityDefinition;
+  container: Phaser.GameObjects.Container;
+  overlay: Phaser.GameObjects.Graphics;
+  ring: Phaser.GameObjects.Graphics;
+  timer: Phaser.GameObjects.Text;
+  radius: number;
+}
 
 export class GameScene extends Phaser.Scene {
   private sim!: Game;
@@ -75,6 +89,9 @@ export class GameScene extends Phaser.Scene {
   private troops = false;
   /** Set while the player picks a new rally point for this barracks slot. */
   private rallyFor?: BuildSlot;
+  /** Ability waiting for the player to tap its target. */
+  private aiming?: AbilityDefinition;
+  private abilityViews: AbilityView[] = [];
 
   constructor() {
     super('Game');
@@ -90,8 +107,10 @@ export class GameScene extends Phaser.Scene {
     this.era = save.era;
     this.troops = troopsUnlocked(save);
     this.rallyFor = undefined;
-    const modifiers = modifiersFor(save, BUILDINGS);
-    this.sim = new Game(LEVELS[this.levelIndex]!, { enemies: ENEMIES, towers: TOWERS }, modifiers);
+    this.aiming = undefined;
+    this.abilityViews = [];
+    const modifiers = modifiersFor(save, BUILDINGS, RESEARCH, Object.values(ABILITIES));
+    this.sim = new Game(LEVELS[this.levelIndex]!, { enemies: ENEMIES, towers: TOWERS, abilities: ABILITIES }, modifiers);
     this.view = computeView(this);
     this.layoutHud = [];
     this.accumulator = 0;
@@ -120,6 +139,12 @@ export class GameScene extends Phaser.Scene {
       this.hint?.setY(view.bottom - 30);
     });
 
+    const onMove = (pointer: Phaser.Input.Pointer) => {
+      if (this.aiming) this.previewAbility(pointer.worldX, pointer.worldY);
+    };
+    this.input.on('pointermove', onMove);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.input.off('pointermove', onMove));
+
     // Pause automatically when the app goes to the background (home button, call, tab switch).
     const onVisibility = () => {
       if (document.hidden && this.sim.status === 'running') this.openPauseMenu();
@@ -141,6 +166,7 @@ export class GameScene extends Phaser.Scene {
     }
     this.drawUnits();
     this.refreshHud();
+    this.refreshAbilities();
     this.refreshPopup?.();
   }
 
@@ -218,7 +244,9 @@ export class GameScene extends Phaser.Scene {
       .setDepth(DEPTH.map)
       .setInteractive()
       .on('pointerdown', (pointer: Phaser.Input.Pointer) => {
-        if (this.rallyFor) this.placeRally(this.rallyFor, { x: pointer.worldX, y: pointer.worldY });
+        const point = { x: pointer.worldX, y: pointer.worldY };
+        if (this.aiming) this.castAbility(point);
+        else if (this.rallyFor) this.placeRally(this.rallyFor, point);
         else this.closePopup();
       });
   }
@@ -290,8 +318,133 @@ export class GameScene extends Phaser.Scene {
       this.waveButton.setPosition(right - 140, y);
       this.speedButton.setPosition(right - 350, y);
       pause.setPosition(right - 460, y);
-      this.waveText.setPosition((left + 380 + right - 510) / 2, y);
+      const abilitiesEnd = this.sim.abilities.length > 0 ? ABILITY_X + (this.sim.abilities.length - 1) * ABILITY_STEP + 40 : 380;
+      this.waveText.setPosition((left + abilitiesEnd + right - 510) / 2, y);
     });
+    this.createAbilityBar();
+  }
+
+  // --- Abilities -------------------------------------------------------------
+
+  /** Round ability buttons inside the HUD bar, so they never cover the map. */
+  private createAbilityBar(): void {
+    const radius = 29;
+    for (const ability of this.sim.abilities) {
+      const container = this.add.container(0, 0).setDepth(DEPTH.hud);
+      const bg = this.add.circle(0, 0, radius, COLORS.panel, 0.94);
+      const icon = this.add.graphics();
+      drawAbilityIcon(icon, ability.id, 0, 0);
+      icon.setScale(0.75);
+      const overlay = this.add.graphics();
+      const ring = this.add.graphics();
+      const timer = this.add
+        .text(0, 0, '', { fontFamily: FONT_SANS, fontSize: '24px', color: COLORS.text, stroke: '#000000', strokeThickness: 5 })
+        .setOrigin(0.5);
+      const size = Math.max(radius * 2, MIN_TOUCH);
+      const hit = this.add.zone(0, 0, size, size).setInteractive({ useHandCursor: true });
+      hit.on('pointerdown', (_p: Phaser.Input.Pointer, _x: number, _y: number, event: Phaser.Types.Input.EventData) => {
+        event.stopPropagation();
+        this.toggleAbility(ability);
+      });
+      container.add([bg, icon, overlay, ring, timer, hit]);
+      this.abilityViews.push({ ability, container, overlay, ring, timer, radius });
+    }
+    this.layoutHud.push(() => {
+      this.abilityViews.forEach((view, i) => view.container.setPosition(this.view.left + ABILITY_X + i * ABILITY_STEP, this.view.top + HUD_HEIGHT / 2));
+    });
+  }
+
+  private refreshAbilities(): void {
+    for (const view of this.abilityViews) {
+      const left = this.sim.abilityCooldowns[view.ability.id] ?? 0;
+      const ready = left === 0 && this.sim.status === 'running';
+      view.overlay.clear();
+      if (left > 0) {
+        const start = -Math.PI / 2;
+        view.overlay.fillStyle(0x000000, 0.62);
+        view.overlay.slice(0, 0, view.radius, start, start + Math.PI * 2 * (left / view.ability.cooldown));
+        view.overlay.fillPath();
+      }
+      view.timer.setText(left > 0 ? String(Math.ceil(left)) : '');
+      const color = this.aiming === view.ability ? 0xffffff : ready ? COLORS.gold : 0x6b5a3a;
+      view.ring.clear().lineStyle(this.aiming === view.ability ? 5 : 3, color).strokeCircle(0, 0, view.radius);
+    }
+  }
+
+  private toggleAbility(ability: AbilityDefinition): void {
+    if (this.sim.isOver || this.paused) return;
+    if (this.aiming === ability) {
+      sfx.play('click');
+      this.cancelAim();
+      return;
+    }
+    const view = this.abilityViews.find((v) => v.ability === ability)!;
+    const deny = (text: string) => {
+      sfx.play('deny');
+      this.floating.show(view.container.x, view.container.y + 60, text, COLORS.danger, 20);
+    };
+    if (this.sim.status !== 'running') return deny('Erst ab der ersten Welle');
+    if ((this.sim.abilityCooldowns[ability.id] ?? 0) > 0) return deny('Noch nicht bereit');
+    this.closePopup();
+    sfx.play('click');
+    this.aiming = ability;
+    this.showHint(`${ability.name}: Tippe auf das Ziel`);
+  }
+
+  private previewAbility(x: number, y: number): void {
+    const radius = this.aiming!.radius;
+    this.range.clear();
+    this.range.fillStyle(0xf28c28, 0.12).fillCircle(x, y, radius);
+    this.range.lineStyle(3, 0xf28c28, 0.7).strokeCircle(x, y, radius);
+  }
+
+  private castAbility(point: { x: number; y: number }): void {
+    const ability = this.aiming!;
+    const result = this.sim.useAbility(ability.id as AbilityId, point);
+    this.cancelAim();
+    if (!result.ok) sfx.play('deny');
+  }
+
+  private cancelAim(): void {
+    this.aiming = undefined;
+    this.range.clear();
+    this.hideHint();
+  }
+
+  private abilityEffect(ability: AbilityDefinition, x: number, y: number): void {
+    this.cameras.main.shake(200, 0.004);
+    this.particles.ring(x, y, ability.radius, ability.id === 'fireArrows' ? 0xf28c28 : 0xd7ccc8);
+    const scatter = (count: number, draw: (px: number, py: number) => void) => {
+      for (let i = 0; i < count; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const distance = Math.sqrt(Math.random()) * ability.radius;
+        draw(x + Math.cos(angle) * distance, y + Math.sin(angle) * distance);
+      }
+    };
+    switch (ability.id) {
+      case 'rockfall':
+        sfx.play('baseHit');
+        scatter(9, (px, py) => this.particles.burst(px, py, 0x8a8378, 7, 170, 5, 0.6));
+        break;
+      case 'fireArrows':
+        sfx.play('fire');
+        scatter(14, (px, py) => this.particles.burst(px, py, Math.random() < 0.5 ? 0xf28c28 : 0xffd54f, 5, 120, 3.5, 0.7));
+        break;
+      case 'portcullis': {
+        sfx.play('baseHit');
+        const size = ability.radius * 1.5;
+        const g = this.add.graphics().setDepth(DEPTH.effects);
+        g.lineStyle(7, 0x5d5d5d);
+        for (let i = 0; i <= 5; i++) {
+          const offset = -size / 2 + (size / 5) * i;
+          g.lineBetween(x + offset, y - size / 2, x + offset, y + size / 2);
+          g.lineBetween(x - size / 2, y + offset, x + size / 2, y + offset);
+        }
+        this.tweens.add({ targets: g, alpha: 0, delay: (ability.stun ?? 1) * 600, duration: (ability.stun ?? 1) * 400, onComplete: () => g.destroy() });
+        scatter(8, (px, py) => this.particles.burst(px, py, 0x9e9e9e, 6, 140, 4, 0.5));
+        break;
+      }
+    }
   }
 
   private refreshHud(): void {
@@ -325,6 +478,10 @@ export class GameScene extends Phaser.Scene {
 
   private onSlotPressed(slot: BuildSlot): void {
     if (this.sim.isOver || this.paused) return;
+    if (this.aiming) {
+      this.castAbility(slot);
+      return;
+    }
     if (this.rallyFor) {
       this.cancelRally();
       return;
@@ -378,7 +535,7 @@ export class GameScene extends Phaser.Scene {
         .setOrigin(0.5);
       const costText = this.add.text(0, 62, `${cost}`, { fontFamily: FONT_SANS, fontSize: '28px', color: COLORS.textGold }).setOrigin(0.5);
       const hit = this.add.zone(0, 0, cardW, cardH).setInteractive({ useHandCursor: true });
-      hit.on('pointerover', () => this.previewRange(slot, type.levels[0]!.range));
+      hit.on('pointerover', () => this.previewRange(slot, this.sim.rangeOf(type.levels[0]!.range)));
       hit.on('pointerdown', () => this.tryBuild(slot, id));
       card.add([bg, icon, name, kind, costText, hit]);
       popup.add(card);
@@ -422,7 +579,7 @@ export class GameScene extends Phaser.Scene {
     const { x, y } = this.popupPosition(slot, width, height);
     const popup = this.add.container(x, y).setDepth(DEPTH.menu);
     const stats = towerStats(tower);
-    this.previewRange(slot, stats.range);
+    this.previewRange(slot, this.sim.towerRange(tower));
 
     const bg = this.add.rectangle(0, 0, width, height, COLORS.panel, 0.96).setStrokeStyle(3, COLORS.gold);
     // Swallow taps on the panel background so they don't close it.
@@ -439,7 +596,7 @@ export class GameScene extends Phaser.Scene {
       ? [`${stats.troops.count} ${tower.type.troop!.name}`, `Leben ${this.sim.soldierHp(tower)}`, `Schaden ${this.sim.towerDamage(tower)}`]
       : [
           `Schaden ${this.sim.towerDamage(tower)}`,
-          `Reichweite ${stats.range}`,
+          `Reichweite ${this.sim.towerRange(tower)}`,
           DAMAGE_TYPE_NAMES[tower.type.damageType],
           ...(stats.splash ? [`Fläche ${stats.splash}`] : []),
         ];
@@ -534,7 +691,7 @@ export class GameScene extends Phaser.Scene {
     if (!tower) return;
     this.closePopup();
     this.rallyFor = slot;
-    this.previewRange(slot, towerStats(tower).range);
+    this.previewRange(slot, this.sim.towerRange(tower));
     this.showHint('Tippe auf den Weg, um den Sammelpunkt zu setzen');
   }
 
@@ -559,6 +716,7 @@ export class GameScene extends Phaser.Scene {
 
   private closePopup(): void {
     if (this.rallyFor) this.cancelRally();
+    if (this.aiming) this.cancelAim();
     this.popup?.destroy();
     this.popup = undefined;
     this.refreshPopup = undefined;
@@ -617,9 +775,23 @@ export class GameScene extends Phaser.Scene {
   private drawUnits(): void {
     const g = this.units.clear();
     let boss: Enemy | undefined;
+    const now = this.time.now / 1000;
     for (const enemy of this.sim.enemies) {
       drawEnemy(g, enemy);
       if (enemy.type.boss) boss = enemy;
+      const r = enemy.type.radius;
+      if (enemy.stunLeft > 0) {
+        // Little stars circling the head.
+        for (let k = 0; k < 3; k++) {
+          const a = now * 5 + (k * Math.PI * 2) / 3;
+          g.fillStyle(0xffd54f).fillCircle(enemy.x + Math.cos(a) * r * 0.8, enemy.y - r - 6 + Math.sin(a) * 3, 2.5);
+        }
+      }
+      if (enemy.burn) {
+        const flicker = Math.sin(now * 20 + enemy.id) * 3;
+        g.fillStyle(0xf28c28, 0.9).fillTriangle(enemy.x - 6, enemy.y - r * 0.3, enemy.x + 6, enemy.y - r * 0.3, enemy.x, enemy.y - r - 8 - flicker);
+        g.fillStyle(0xffd54f, 0.9).fillTriangle(enemy.x - 3, enemy.y - r * 0.3, enemy.x + 3, enemy.y - r * 0.3, enemy.x, enemy.y - r - flicker);
+      }
     }
     for (const soldier of this.sim.soldiers) {
       if (soldier.respawnLeft > 0) continue;
@@ -689,6 +861,9 @@ export class GameScene extends Phaser.Scene {
       case 'soldierDied':
         this.particles.burst(event.soldier.x, event.soldier.y, 0x90a4ae, 10, 120, 3);
         sfx.play('baseHit');
+        break;
+      case 'abilityUsed':
+        this.abilityEffect(event.ability, event.x, event.y);
         break;
       case 'towerSold':
         this.drawTowers();
