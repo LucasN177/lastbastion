@@ -115,17 +115,18 @@ export class BaseScene extends Phaser.Scene {
   /** Bottom panel: advance the bastion into the next era. */
   private createEraPanel(): void {
     const y = 620;
-    this.add.rectangle(GAME_WIDTH / 2, y, 1090, 116, COLORS.panel, 0.96).setStrokeStyle(3, COLORS.gold);
+    this.add.rectangle(475, y, 850, 116, COLORS.panel, 0.96).setStrokeStyle(3, COLORS.gold);
+    new Button(this, { x: 1075, y, width: 310, height: 116, label: 'Forschung ›', fontSize: 30, onPress: () => this.scene.start('Research') });
     const heading = this.add
-      .text(110, y - 20, '', { fontFamily: FONT_SERIF, fontSize: '28px', color: COLORS.textGold })
+      .text(75, y - 20, '', { fontFamily: FONT_SERIF, fontSize: '28px', color: COLORS.textGold })
       .setOrigin(0, 0.5);
     const requirement = this.add
-      .text(110, y + 22, '', { fontFamily: FONT_SANS, fontSize: '20px', color: COLORS.text })
+      .text(75, y + 22, '', { fontFamily: FONT_SANS, fontSize: '20px', color: COLORS.text })
       .setOrigin(0, 0.5);
     const button = new Button(this, {
-      x: 1010,
+      x: 765,
       y,
-      width: 280,
+      width: 250,
       height: 84,
       label: '',
       fontSize: 24,

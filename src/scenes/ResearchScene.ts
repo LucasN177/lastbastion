@@ -1,0 +1,161 @@
+import Phaser from 'phaser';
+import { sfx } from '../audio/sfx';
+import { ABILITIES } from '../config/abilities';
+import { BUILDINGS } from '../config/base';
+import { ERAS, eraIndex, getEra, type EraId } from '../config/eras';
+import { GAME_WIDTH } from '../config/game';
+import { RESEARCH } from '../config/research';
+import { buyResearch, modifiersFor, researchState, type SaveData } from '../core/campaign';
+import { abilityStats } from '../core/game';
+import type { ResearchDefinition } from '../core/types';
+import { loadGame, saveGame } from '../storage';
+import { Button } from '../ui/Button';
+import { drawAbilityIcon } from '../ui/draw';
+import { Particles } from '../ui/effects';
+import { COLORS, FONT_SANS, FONT_SERIF } from '../ui/theme';
+import { attachViewport } from '../ui/viewport';
+import { addTitle, CoinLabel } from '../ui/widgets';
+
+const CARD_W = 330;
+const CARD_H = 158;
+const COLUMN_GAP = 30;
+const ROW_Y = [250, 450];
+
+/** Eras that have research, one page each. */
+const PAGES: readonly EraId[] = ERAS.map((e) => e.id).filter((id) => RESEARCH.some((r) => r.era === id));
+
+/** The research tree: permanent bonuses bought with campaign coins, one page per era. */
+export class ResearchScene extends Phaser.Scene {
+  private save!: SaveData;
+  private page = 0;
+  private coins!: CoinLabel;
+  private particles!: Particles;
+  private refreshers: (() => void)[] = [];
+
+  constructor() {
+    super('Research');
+  }
+
+  init(data: { era?: EraId }): void {
+    const save = loadGame();
+    const reached = PAGES.filter((id) => eraIndex(id) <= eraIndex(save.era));
+    this.page = Math.max(0, PAGES.indexOf(data.era ?? reached.at(-1) ?? PAGES[0]!));
+  }
+
+  create(): void {
+    this.save = loadGame();
+    this.refreshers = [];
+    const era = getEra(PAGES[this.page]!);
+    const title = addTitle(this, GAME_WIDTH / 2, 70, `Forschung · ${era.name}`);
+    const back = new Button(this, { x: 0, y: 70, width: 170, height: 64, label: '‹ Bastion', onPress: () => this.scene.start('Base') });
+    this.coins = new CoinLabel(this, 0, 70);
+    this.particles = new Particles(this, 10);
+    const previous = new Button(this, {
+      x: GAME_WIDTH / 2 - 330,
+      y: 70,
+      width: 84,
+      height: 64,
+      label: '‹',
+      fontSize: 36,
+      onPress: () => this.scene.restart({ era: PAGES[this.page - 1] }),
+    }).setEnabled(this.page > 0);
+    const next = new Button(this, {
+      x: GAME_WIDTH / 2 + 330,
+      y: 70,
+      width: 84,
+      height: 64,
+      label: '›',
+      fontSize: 36,
+      onPress: () => this.scene.restart({ era: PAGES[this.page + 1] }),
+    }).setEnabled(this.page < PAGES.length - 1);
+
+    const nodes = RESEARCH.filter((r) => r.era === era.id);
+    const lines = this.add.graphics();
+    for (const node of nodes) {
+      for (const parentId of node.requires) {
+        const parent = nodes.find((n) => n.id === parentId)!;
+        const from = cardPosition(parent);
+        const to = cardPosition(node);
+        lines.lineStyle(6, COLORS.panelBorder).lineBetween(from.x, from.y + CARD_H / 2, to.x, to.y - CARD_H / 2);
+      }
+    }
+    for (const node of nodes) this.createCard(node);
+    this.createAbilityPanel(era.id);
+
+    this.refresh();
+    attachViewport(this, (view) => {
+      for (const item of [title, previous, next]) item.setY(view.top + 60);
+      back.setPosition(view.left + 110, view.top + 60);
+      this.coins.setPosition(view.right - 40 - this.coins.labelWidth, view.top + 60);
+    });
+  }
+
+  update(_time: number, delta: number): void {
+    this.particles.update(Math.min(delta / 1000, 0.1));
+  }
+
+  private createCard(node: ResearchDefinition): void {
+    const { x, y } = cardPosition(node);
+    const bg = this.add.rectangle(x, y, CARD_W, CARD_H, COLORS.panel, 0.96).setStrokeStyle(3, COLORS.gold);
+    const name = this.add.text(x, y - 52, node.name, { fontFamily: FONT_SERIF, fontSize: '26px', color: COLORS.text }).setOrigin(0.5);
+    const description = this.add
+      .text(x, y - 14, node.description, { fontFamily: FONT_SANS, fontSize: '17px', color: COLORS.textMuted, align: 'center', wordWrap: { width: CARD_W - 30 } })
+      .setOrigin(0.5);
+    const button = new Button(this, {
+      x,
+      y: y + 44,
+      width: 260,
+      height: 56,
+      label: '',
+      fontSize: 20,
+      onPress: () => {
+        if (!buyResearch(this.save, node).ok) return;
+        saveGame(this.save);
+        sfx.play('upgrade');
+        this.particles.burst(x, y, 0xf0c674, 24, 180, 4, 0.7);
+        this.refresh();
+      },
+    });
+
+    this.refreshers.push(() => {
+      const state = researchState(this.save, node);
+      const done = state === 'done';
+      bg.setStrokeStyle(3, done ? 0x81c784 : COLORS.gold);
+      for (const item of [bg, name, description]) item.setAlpha(state === 'eraLocked' || state === 'requires' ? 0.55 : 1);
+      let label = `Erforschen · ${node.cost}`;
+      if (done) label = 'Erforscht ✓';
+      else if (state === 'eraLocked') label = `Ab ${getEra(node.era).name}`;
+      else if (state === 'requires') label = `Erst ${node.requires.map((id) => RESEARCH.find((r) => r.id === id)!.name).join(', ')}`;
+      button.setLabel(label);
+      button.setEnabled(state === 'available' && this.save.coins >= node.cost);
+    });
+  }
+
+  /** Shows the ability this era brings, with the values research has reached. */
+  private createAbilityPanel(era: EraId): void {
+    const ability = Object.values(ABILITIES).find((a) => a.era === era);
+    if (!ability) return;
+    const y = 625;
+    this.add.rectangle(GAME_WIDTH / 2, y, 1090, 110, COLORS.panel, 0.96).setStrokeStyle(3, COLORS.gold);
+    this.add.circle(160, y, 40, COLORS.panel).setStrokeStyle(3, COLORS.gold);
+    drawAbilityIcon(this.add.graphics(), ability.id, 160, y);
+    const heading = this.add.text(225, y - 20, '', { fontFamily: FONT_SERIF, fontSize: '26px', color: COLORS.textGold }).setOrigin(0, 0.5);
+    const details = this.add.text(225, y + 20, '', { fontFamily: FONT_SANS, fontSize: '19px', color: COLORS.text }).setOrigin(0, 0.5);
+    this.refreshers.push(() => {
+      const stats = abilityStats(ability, modifiersFor(this.save, BUILDINGS, RESEARCH));
+      const reached = eraIndex(this.save.era) >= eraIndex(era);
+      heading.setText(`Fähigkeit: ${ability.name}${reached ? '' : ` (ab ${getEra(era).name})`}`);
+      const effect = stats.burn ? `Brand ${stats.burn.dps}/s` : `betäubt ${stats.stun} s`;
+      details.setText(`${ability.description}  ·  Schaden ${stats.damage}, ${effect}, alle ${stats.cooldown} s`);
+    });
+  }
+
+  private refresh(): void {
+    this.coins.setAmount(this.save.coins);
+    for (const refresh of this.refreshers) refresh();
+  }
+}
+
+function cardPosition(node: ResearchDefinition): { x: number; y: number } {
+  return { x: GAME_WIDTH / 2 + (node.column - 1) * (CARD_W + COLUMN_GAP), y: ROW_Y[node.row]! };
+}

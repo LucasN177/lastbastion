@@ -6,7 +6,8 @@ import { playGreedy, playScripted, type Action } from './autoplay';
 import { BUILDINGS } from './base';
 import { GAME_HEIGHT, GAME_WIDTH } from './game';
 import { BRONZE_1, BRONZE_2, BRONZE_3, LEVEL_1, LEVEL_2, LEVEL_3, LEVELS, MEDIEVAL_1, MEDIEVAL_2, MEDIEVAL_3 } from './levels';
-import { eraIndex } from './eras';
+import { ABILITIES } from './abilities';
+import { eraIndex, type EraId } from './eras';
 
 const WEAK_BUILD: Action[] = [
   ['s3', 'slingshot'],
@@ -52,8 +53,8 @@ const BASE = {
   bronzeStart: { palisade: 2, smithy: 1, market: 2 },
   bronzeMid: { palisade: 3, smithy: 3, market: 3 },
   /** Just reached the middle ages. */
-  medievalStart: { palisade: 4, smithy: 4, market: 4 },
-  medievalMid: { palisade: 5, smithy: 5, market: 5 },
+  medievalStart: { palisade: 2, smithy: 2, market: 2 },
+  medievalMid: { palisade: 3, smithy: 3, market: 3 },
 } satisfies Record<string, Partial<Record<BuildingId, number>>>;
 
 /** Tower mixes a player of each era plausibly builds. */
@@ -122,6 +123,14 @@ describe('balancing', () => {
   });
 });
 
+/** A bastion of the given era with its abilities, which the autoplayer then uses. */
+function eraModifiers(setup: keyof typeof BASE, era: EraId): Modifiers {
+  const save = newSave();
+  save.buildings = BASE[setup];
+  save.era = era;
+  return modifiersFor(save, BUILDINGS, [], Object.values(ABILITIES));
+}
+
 describe('era balancing: new towers and base upgrades are needed, old towers fall behind', () => {
   const cases = [
     { level: BRONZE_1, base: 'bronzeStart', old: 'stone', current: 'bronze' },
@@ -133,10 +142,10 @@ describe('era balancing: new towers and base upgrades are needed, old towers fal
   ] as const;
 
   it.each(cases.map((c) => [c.level.id, c] as const))('%s', (_id, c) => {
-    const won = playGreedy(c.level, modifiers(c.base), MIX[c.current]);
+    const won = playGreedy(c.level, eraModifiers(c.base, c.level.era), MIX[c.current], true, true);
     expect(won.status).toBe('won');
     const oldBase = 'oldBase' in c ? c.oldBase : c.base;
-    expect(playGreedy(c.level, modifiers(oldBase), MIX[c.old]).status).toBe('lost');
+    expect(playGreedy(c.level, eraModifiers(oldBase, c.level.era), MIX[c.old], true, true).status).toBe('lost');
   });
 });
 
@@ -153,10 +162,11 @@ describe('campaign order', () => {
 });
 
 describe('troop balancing', () => {
-  const withTroops = (base: keyof typeof BASE): Modifiers => {
+  const withTroops = (base: keyof typeof BASE, era: EraId = 'stone'): Modifiers => {
     const save = newSave();
     save.buildings = { ...BASE[base], barracks: 1 };
-    return modifiersFor(save, BUILDINGS);
+    save.era = era;
+    return modifiersFor(save, BUILDINGS, [], Object.values(ABILITIES));
   };
   const TROOP_MIX = {
     stone: ['camp', 'slingshot', 'spear', 'fire', 'slingshot', 'spear'],
@@ -168,9 +178,9 @@ describe('troop balancing', () => {
     [LEVEL_3, 'medium', 'stone'],
     [BRONZE_2, 'bronzeStart', 'bronze'],
     [BRONZE_3, 'bronzeStart', 'bronze'],
-    [MEDIEVAL_3, 'medievalStart', 'medieval'],
+    [MEDIEVAL_3, 'medievalMid', 'medieval'],
   ] as const)('a barracks in the mix wins %s', (level, base, era) => {
-    expect(playGreedy(level, withTroops(base), TROOP_MIX[era]).status).toBe('won');
+    expect(playGreedy(level, withTroops(base, era), TROOP_MIX[era], true, true).status).toBe('won');
   });
 
   it('troops do not make the base upgrades unnecessary', () => {
