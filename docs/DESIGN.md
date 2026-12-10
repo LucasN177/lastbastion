@@ -219,7 +219,7 @@ Alle Menübildschirme folgen demselben Gerüst: **Kopfzeile** (Zurück · Titel 
 | Forschung | Baum mit 2 Reihen × 3 Spalten | aktuelle Fähigkeit der Ära |
 
 **HUD im Level**, von links: Coins · Leben · Fähigkeiten · Wellenanzeige (füllt die Mitte) ·
-Pause · Tempo · Nächste Welle. Alles im HUD, nichts schwebt über der Karte. Neue Elemente
+Pause · Tempo · Auto · Nächste Welle. Alles im HUD, nichts schwebt über der Karte. Neue Elemente
 kommen in die HUD-Leiste, nicht an die Kartenränder: Dort liegen je nach Level Wege, Bauplätze
 oder die Basis.
 

@@ -7,10 +7,12 @@ export interface Settings {
   vibration: boolean;
   /** Fewer particles and no damage numbers: calmer picture, longer battery life. */
   reducedEffects: boolean;
+  /** Auto mode: the next wave starts by itself once the current one is beaten. */
+  autoWaves: boolean;
 }
 
 const KEY = 'lastbastion.settings.v1';
-const DEFAULTS: Settings = { sound: true, music: true, vibration: true, reducedEffects: false };
+const DEFAULTS: Settings = { sound: true, music: true, vibration: true, reducedEffects: false, autoWaves: false };
 
 export function loadSettings(): Settings {
   try {

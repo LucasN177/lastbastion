@@ -21,6 +21,7 @@ export class Button extends Phaser.GameObjects.Container {
   private readonly bg: Panel;
   private readonly text: Phaser.GameObjects.Text;
   private enabled = true;
+  private toggled = false;
 
   constructor(scene: Phaser.Scene, options: ButtonOptions) {
     super(scene, options.x, options.y);
@@ -41,7 +42,7 @@ export class Button extends Phaser.GameObjects.Container {
     });
     hit.on('pointerup', (_p: Phaser.Input.Pointer, _x: number, _y: number, event: Phaser.Types.Input.EventData) => {
       event.stopPropagation();
-      this.bg.setFillStyle(UI.panel);
+      this.bg.setFillStyle(this.fill);
       if (!this.enabled) {
         sfx.play('deny');
         return;
@@ -49,7 +50,7 @@ export class Button extends Phaser.GameObjects.Container {
       sfx.play('click');
       options.onPress();
     });
-    hit.on('pointerout', () => this.bg.setFillStyle(UI.panel));
+    hit.on('pointerout', () => this.bg.setFillStyle(this.fill));
 
     this.add([this.bg, this.text, hit]);
     scene.add.existing(this);
@@ -58,6 +59,18 @@ export class Button extends Phaser.GameObjects.Container {
   setLabel(label: string): this {
     this.text.setText(label);
     return this;
+  }
+
+  /** Shows the button as switched on (a switch like the auto mode) or off. */
+  setToggled(toggled: boolean): this {
+    this.toggled = toggled;
+    this.bg.setFillStyle(this.fill);
+    this.text.setColor(toggled ? UI.textAccent : UI.text);
+    return this;
+  }
+
+  private get fill(): number {
+    return this.toggled ? UI.accentDim : UI.panel;
   }
 
   setEnabled(enabled: boolean): this {

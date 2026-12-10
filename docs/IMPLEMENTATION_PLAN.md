@@ -227,6 +227,10 @@ Erledigt:
 - Statistik (Gegner, Bosse, Wellen, Level, Türme, Fähigkeiten, Spielzeit). Sie bleibt beim
   Zurücksetzen erhalten.
 - Sprite-Pipeline mit Atlanten je Ära, Ladebalken beim Start
+- Auto-Modus: Schalter „Auto“ in der HUD-Leiste. Ist er an, startet nach jeder besiegten Welle
+  die nächste von selbst, 2 Sekunden Spielzeit nachdem das Feld leer ist. Die erste Welle
+  startet weiter der Spieler. Die Wahl bleibt in den Einstellungen gespeichert; im Tutorial gibt
+  es den Schalter nicht.
 - Tutorial-Level „Übungsplatz“ (3 Wellen, eigene Karte, `src/config/tutorial.ts`). Schritte führen
   durch Bauen, Welle starten, Verbessern, Fähigkeit und Tempo, ein pulsierender Ring zeigt das Ziel.
   Wer vorgreift, überspringt Schritte (`TutorialProgress`). Neue Spieler landen über „Spielen“

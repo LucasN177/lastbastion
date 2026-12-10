@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { haptics } from '../audio/haptics';
 import { music } from '../audio/music';
 import { sfx } from '../audio/sfx';
-import { loadSettings } from '../settings';
+import { loadSettings, updateSettings } from '../settings';
 import { addStat, flushStats } from '../stats';
 import { ENEMIES } from '../config/enemies';
 import { GAME_HEIGHT, GAME_WIDTH } from '../config/game';
@@ -67,6 +67,8 @@ const ABILITY_X = 410;
 const ABILITY_STEP = 70;
 /** From six abilities on, the buttons shrink and move closer so the bar still fits beside Pause. */
 const ABILITY_COMPACT = { x: 395, step: 58, radius: 26 };
+/** Auto mode: game seconds between a beaten wave and the next one. */
+const AUTO_WAVE_DELAY = 2;
 const SLOT_RADIUS = 30;
 /** How far the map continues beyond the play area, so wide and tall screens show no bars. */
 const MAP_MARGIN = 2000;
@@ -131,6 +133,10 @@ export class GameScene extends Phaser.Scene {
   private waveText!: Phaser.GameObjects.Text;
   private waveButton!: Button;
   private speedButton!: Button;
+  private autoButton?: Button;
+  private autoWaves = false;
+  /** Auto mode: seconds of game time until the next wave starts by itself. */
+  private autoWaveIn?: number;
   private hint?: Phaser.GameObjects.Text;
   private popup?: Phaser.GameObjects.Container;
   /** Keeps buttons in an open popup in sync with the current coins. */
@@ -263,6 +269,7 @@ export class GameScene extends Phaser.Scene {
         for (const event of this.sim.update(TICK)) this.handleEvent(event);
         this.accumulator -= TICK;
       }
+      this.updateAutoWave(Math.min(delta / 1000, 0.25) * speed);
       this.particles.update(Math.min(delta / 1000, 0.1));
       this.persistRun();
     }
@@ -487,10 +494,28 @@ export class GameScene extends Phaser.Scene {
       },
     }).setDepth(DEPTH.hud);
 
+    // The tutorial explains the wave button step by step, so it has no auto mode.
+    if (!this.isTutorial) {
+      this.autoButton = new Button(this, {
+        x: GAME_WIDTH - 265,
+        y: HUD_HEIGHT / 2,
+        width: 84,
+        height: BUTTON.S,
+        label: 'Auto',
+        fontSize: TYPE.body,
+        onPress: () => {
+          this.autoWaves = updateSettings({ autoWaves: !this.autoWaves }).autoWaves;
+          this.autoButton!.setToggled(this.autoWaves);
+        },
+      }).setDepth(DEPTH.hud);
+    }
+    this.autoWaves = !!this.autoButton && loadSettings().autoWaves;
+    this.autoButton?.setToggled(this.autoWaves);
+
     this.waveButton = new Button(this, {
-      x: GAME_WIDTH - 140,
+      x: GAME_WIDTH - 115,
       y: HUD_HEIGHT / 2,
-      width: 250,
+      width: 200,
       height: BUTTON.S,
       label: '',
       fontSize: TYPE.body,
@@ -509,16 +534,33 @@ export class GameScene extends Phaser.Scene {
       this.coinsLabel.setPosition(left + 40, y);
       heart.setPosition(left + 222, y);
       this.hpText.setPosition(left + 252, y);
-      this.waveButton.setPosition(right - 140, y);
-      this.speedButton.setPosition(right - 350, y);
+      this.waveButton.setPosition(right - 115, y);
+      this.autoButton?.setPosition(right - 265, y);
+      this.speedButton.setPosition(right - (this.autoButton ? 358 : 350), y);
       pause.setPosition(right - (this.abilityLayout.compact ? 445 : 460), y);
       const { x: abilityX, step } = this.abilityLayout;
       const abilitiesEnd = this.sim.abilities.length > 0 ? abilityX + (this.sim.abilities.length - 1) * step + 40 : 380;
       // Four or more abilities leave no room in the bar: the wave count moves under the wave button.
-      if (this.sim.abilities.length > 3) this.waveText.setPosition(right - 140, top + HUD_HEIGHT + 26).setFontSize(fontPx('body')).setStroke(css(SIGNAL.shadow), 4);
+      if (this.sim.abilities.length > 3) this.waveText.setPosition(right - 115, top + HUD_HEIGHT + 26).setFontSize(fontPx('body')).setStroke(css(SIGNAL.shadow), 4);
       else this.waveText.setPosition((left + abilitiesEnd + right - 510) / 2, y);
     });
     this.createAbilityBar();
+  }
+
+  /**
+   * Auto mode: once a wave is beaten and the field is empty, the next one starts after a short
+   * pause, so the banner can be read and a tower placed. The first wave still waits for the player.
+   */
+  private updateAutoWave(seconds: number): void {
+    const ready = this.autoWaves && this.sim.wave > 0 && this.sim.isCalm && this.sim.canStartWave;
+    if (!ready) {
+      this.autoWaveIn = undefined;
+      return;
+    }
+    this.autoWaveIn = (this.autoWaveIn ?? AUTO_WAVE_DELAY) - seconds;
+    if (this.autoWaveIn > 0) return;
+    this.autoWaveIn = undefined;
+    this.sim.startNextWave();
   }
 
   // --- Abilities -------------------------------------------------------------
@@ -1265,7 +1307,7 @@ export class GameScene extends Phaser.Scene {
         break;
       }
       case 'waveButton':
-        g.strokeRect(this.waveButton.x - 125 - grow, this.waveButton.y - BUTTON.S / 2 - grow, 250 + 2 * grow, BUTTON.S + 2 * grow);
+        g.strokeRect(this.waveButton.x - 100 - grow, this.waveButton.y - BUTTON.S / 2 - grow, 200 + 2 * grow, BUTTON.S + 2 * grow);
         break;
       case 'speedButton':
         g.strokeRect(this.speedButton.x - 42 - grow, this.speedButton.y - BUTTON.S / 2 - grow, 84 + 2 * grow, BUTTON.S + 2 * grow);
