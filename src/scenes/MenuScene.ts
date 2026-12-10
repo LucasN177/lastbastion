@@ -30,7 +30,7 @@ export class MenuScene extends Phaser.Scene {
       })
       .setOrigin(0.5);
     this.add
-      .text(cx, GAME_HEIGHT * 0.24 + 118, 'by Lucas Nagelsmann', {
+      .text(cx, GAME_HEIGHT * 0.24 + 118, 'by Lucas Nagelsmann & Leander Mihm', {
         fontFamily: UI.fontTitle,
         fontSize: fontPx('body'),
         fontStyle: 'italic',

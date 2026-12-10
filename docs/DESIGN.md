@@ -211,7 +211,7 @@ Alle Menübildschirme folgen demselben Gerüst: **Kopfzeile** (Zurück · Titel 
 
 | Bildschirm | Inhalt | Aktionsleiste |
 |---|---|---|
-| Hauptmenü | Spielname, Untertitel „by Lucas Nagelsmann“ | „Spielen“ bzw. „Weiterspielen“ |
+| Hauptmenü | Spielname, Untertitel „by Lucas Nagelsmann & Leander Mihm“ | „Spielen“ bzw. „Weiterspielen“ |
 | Levelauswahl | eine Seite je Ära, ‹ › neben dem Titel, Levelkarten | „Bastion ausbauen“ |
 | Bastion | eine Karte je Gebäude | Zeitalter-Panel + „Forschung ›“ |
 | Forschung | Baum mit 2 Reihen × 3 Spalten | aktuelle Fähigkeit der Ära |
