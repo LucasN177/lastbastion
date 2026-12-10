@@ -304,4 +304,55 @@ export const ENEMIES: Record<EnemyTypeId, EnemyType> = {
     color: 0x3f4a36,
     boss: true,
   },
+
+  // --- Future -------------------------------------------------------------
+  /** A combat robot: armour plating deflects bullets and blades. */
+  android: {
+    id: 'android',
+    name: 'Kampfroboter',
+    hp: 12500,
+    speed: 66,
+    reward: 30,
+    baseDamage: 1,
+    resist: { pierce: 0.8 },
+    radius: 15,
+    color: 0x8a96a3,
+  },
+  /** A light, very fast drone; heat fries its electronics. */
+  drone: {
+    id: 'drone',
+    name: 'Kampfdrohne',
+    hp: 14500,
+    speed: 140,
+    reward: 46,
+    baseDamage: 2,
+    resist: { fire: 1.2, blunt: 0.9 },
+    radius: 18,
+    color: 0x4a5866,
+  },
+  /** A hovering tank behind a heat shield; only a hard kinetic hit cracks it. */
+  hoverTank: {
+    id: 'hoverTank',
+    name: 'Schwebepanzer',
+    hp: 42000,
+    speed: 36,
+    reward: 120,
+    baseDamage: 8,
+    resist: { fire: 0.75, pierce: 0.75, blunt: 1.2 },
+    radius: 26,
+    color: 0x5a6672,
+  },
+  /** Boss: the mothership, slow and enormous. */
+  mothership: {
+    id: 'mothership',
+    name: 'Mutterschiff',
+    hp: 600000,
+    speed: 17,
+    reward: 2400,
+    baseDamage: 30,
+    resist: { pierce: 0.75, blunt: 1.1 },
+    radius: 44,
+    color: 0x3a4450,
+    boss: true,
+  },
 };

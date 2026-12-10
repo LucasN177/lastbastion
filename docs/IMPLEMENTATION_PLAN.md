@@ -211,7 +211,8 @@ Jeder Meilenstein endet mit einer spielbaren, auf GitHub Pages deployten Version
   mit 3 Sternen, auch ohne Forschung schaffbar
 - Erkenntnis aus dem Simulator: Die Mittelalter-Presets der Balancing-Tests waren mit dem
   Coin-Fluss der Kampagne nicht erreichbar; Presets angepasst, Bronzezeit 1 etwas schwerer
-- Offen: Fähigkeiten für spätere Zeitalter (Artillerieschlag, Orbitallaser)
+- Fähigkeiten für spätere Zeitalter: Artillerieschlag (Moderne) und Orbitallaser (Zukunft) sind
+  mit ihren Zeitaltern umgesetzt
 
 ### M7 – Politur und Veröffentlichung (in Arbeit)
 Erledigt:
@@ -277,8 +278,26 @@ Erledigt:
   Forschung schaffbar. „Die Autobahn“ hat nur acht Bauplätze, weil dort jeder Platz zwei
   Straßen deckt und die alten Türme sonst mithalten.
 
+### Zeitalter Zukunft ✅
+
+- Drei Level: „Die Megastadt“, „Der Reaktor“, „Das letzte Bollwerk“. Damit ist die Kampagne
+  vollständig (21 Level). Aufstieg kostet 7000 Coins (vorher 15000).
+- Türme: Laserturm (Feuer, sehr schnell), Railgun (Wucht, Fläche, sehr weit), Mech-Hangar
+  (Truppen: Mechs). Gegner: Kampfroboter, Kampfdrohne, Schwebepanzer, Boss Mutterschiff.
+- Fähigkeit Orbitallaser (Feuer + Brand), fünf Forschungen, zwei Gebäudestufen (Schildwall,
+  Nanofabrik, Handelsnetz, Kommandozentrale), Karten-, Musik- und UI-Theme mit dem neuen
+  Rahmenstil `bevel` (abgeschrägte Ecken).
+- Grafik wie bei der Moderne als Code-Grafik, bis Low-Poly-Sprites folgen.
+- In der Bastion steht im letzten Zeitalter „Die Bastion hat das letzte Zeitalter erreicht“.
+- Sieben Fähigkeiten und 16 Turmkarten passen ohne weitere Layout-Änderung (kompakte HUD-Leiste,
+  drei Reihen im Baumenü).
+- Simulator: mit Forschung 39 Versuche, alle Zukunft-Level beim ersten Sieg ★★; ohne Forschung
+  71 Versuche.
+
 Offen:
 - Echte Grafik (Bilder für die Atlanten), Tests auf mehreren Geräten
+- Low-Poly-Sprites für Moderne und Zukunft (Türme, Gegner, Soldaten, Gebäude, Karte, Fähigkeiten)
+  und 3D-Modelle der Bastion ab Schwarzpulver
 
 ## Arbeitsweise
 

@@ -68,6 +68,17 @@ export const ABILITIES: Record<AbilityId, AbilityDefinition> = {
     damageType: 'blunt',
     stun: 1.2,
   },
+  orbitalLaser: {
+    id: 'orbitalLaser',
+    name: 'Orbitallaser',
+    description: 'Ein Satellit brennt einen Lichtstrahl auf das Ziel; alles darunter steht in Flammen.',
+    era: 'future',
+    cooldown: 55,
+    radius: 115,
+    damage: 6500,
+    damageType: 'fire',
+    burn: { dps: 1100, duration: 4 },
+  },
 };
 
-export const ABILITY_ORDER: readonly AbilityId[] = ['rockfall', 'fireArrows', 'portcullis', 'powderKeg', 'shrapnel', 'artillery'];
+export const ABILITY_ORDER: readonly AbilityId[] = ['rockfall', 'fireArrows', 'portcullis', 'powderKeg', 'shrapnel', 'artillery', 'orbitalLaser'];

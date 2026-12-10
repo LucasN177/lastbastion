@@ -7,7 +7,7 @@ import type { BuildingDefinition, BuildingId } from '../core/types';
 export const BUILDINGS: Record<BuildingId, BuildingDefinition> = {
   palisade: {
     id: 'palisade',
-    names: { stone: 'Palisade', bronze: 'Lehmmauer', medieval: 'Steinmauer', gunpowder: 'Sternschanze', industrial: 'Festungsring', modern: 'Betonbunker' },
+    names: { stone: 'Palisade', bronze: 'Lehmmauer', medieval: 'Steinmauer', gunpowder: 'Sternschanze', industrial: 'Festungsring', modern: 'Betonbunker', future: 'Schildwall' },
     describe: (value) => `+${value} Leben der Basis`,
     levels: [
       { cost: 80, value: 5, era: 'stone' },
@@ -23,11 +23,13 @@ export const BUILDINGS: Record<BuildingId, BuildingDefinition> = {
       { cost: 2800, value: 110, era: 'industrial' },
       { cost: 3600, value: 130, era: 'modern' },
       { cost: 4400, value: 155, era: 'modern' },
+      { cost: 5400, value: 180, era: 'future' },
+      { cost: 6400, value: 210, era: 'future' },
     ],
   },
   smithy: {
     id: 'smithy',
-    names: { stone: 'Werkstatt', bronze: 'Bronzegießerei', medieval: 'Schmiede', gunpowder: 'Stückgießerei', industrial: 'Stahlwerk', modern: 'Rüstungswerk' },
+    names: { stone: 'Werkstatt', bronze: 'Bronzegießerei', medieval: 'Schmiede', gunpowder: 'Stückgießerei', industrial: 'Stahlwerk', modern: 'Rüstungswerk', future: 'Nanofabrik' },
     describe: (value) => `+${Math.round(value * 100)} % Turmschaden`,
     levels: [
       { cost: 120, value: 0.1, era: 'stone' },
@@ -43,11 +45,13 @@ export const BUILDINGS: Record<BuildingId, BuildingDefinition> = {
       { cost: 3400, value: 1.5, era: 'industrial' },
       { cost: 4300, value: 1.75, era: 'modern' },
       { cost: 5200, value: 2, era: 'modern' },
+      { cost: 6300, value: 2.3, era: 'future' },
+      { cost: 7500, value: 2.6, era: 'future' },
     ],
   },
   market: {
     id: 'market',
-    names: { stone: 'Tauschplatz', bronze: 'Markt', medieval: 'Handelshaus', gunpowder: 'Kontor', industrial: 'Börse', modern: 'Handelszentrum' },
+    names: { stone: 'Tauschplatz', bronze: 'Markt', medieval: 'Handelshaus', gunpowder: 'Kontor', industrial: 'Börse', modern: 'Handelszentrum', future: 'Handelsnetz' },
     describe: (value) => `+${value} Start-Coins`,
     levels: [
       { cost: 100, value: 30, era: 'stone' },
@@ -63,12 +67,14 @@ export const BUILDINGS: Record<BuildingId, BuildingDefinition> = {
       { cost: 2800, value: 680, era: 'industrial' },
       { cost: 3600, value: 820, era: 'modern' },
       { cost: 4400, value: 980, era: 'modern' },
+      { cost: 5400, value: 1180, era: 'future' },
+      { cost: 6400, value: 1400, era: 'future' },
     ],
   },
   /** The first level unlocks troops in every level; later levels toughen them. */
   barracks: {
     id: 'barracks',
-    names: { stone: 'Kriegerhütte', bronze: 'Kaserne', medieval: 'Garnison', gunpowder: 'Zeughaus', industrial: 'Exerzierplatz', modern: 'Militärbasis' },
+    names: { stone: 'Kriegerhütte', bronze: 'Kaserne', medieval: 'Garnison', gunpowder: 'Zeughaus', industrial: 'Exerzierplatz', modern: 'Militärbasis', future: 'Kommandozentrale' },
     describe: (value) => (value === 0 ? 'Truppen freigeschaltet' : `Truppen +${Math.round(value * 100)} % Leben`),
     levels: [
       { cost: 100, value: 0, era: 'stone' },
@@ -84,6 +90,8 @@ export const BUILDINGS: Record<BuildingId, BuildingDefinition> = {
       { cost: 2800, value: 1.9, era: 'industrial' },
       { cost: 3600, value: 2.2, era: 'modern' },
       { cost: 4400, value: 2.5, era: 'modern' },
+      { cost: 5400, value: 2.85, era: 'future' },
+      { cost: 6400, value: 3.2, era: 'future' },
     ],
   },
 };

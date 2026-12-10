@@ -38,9 +38,10 @@ export interface UiTheme {
 
 /**
  * notched: carved ticks near the corners (stone) · double: a second, inner
- * line (bronze) · riveted: iron corner brackets with rivets (middle ages).
+ * line (bronze) · riveted: iron corner brackets with rivets (middle ages) ·
+ * bevel: cut corners with glowing edges (future).
  */
-export type FrameStyle = 'notched' | 'double' | 'riveted';
+export type FrameStyle = 'notched' | 'double' | 'riveted' | 'bevel';
 
 export const STONE_UI: UiTheme = {
   bg: 0x14110f,
@@ -137,6 +138,22 @@ export const MODERN_UI: UiTheme = {
   radius: 0,
 };
 
+/** Dark glass with light-blue glowing edges. */
+export const FUTURE_UI: UiTheme = {
+  bg: 0x070d16,
+  panel: 0x0f1c2b,
+  panelRaised: 0x1f3a56,
+  border: 0x2a5070,
+  accent: 0x2ad4ff,
+  accentDim: 0x16607a,
+  text: '#e6f6ff',
+  textMuted: '#94b4c8',
+  textAccent: '#9ff0ff',
+  fontTitle: '"Century Gothic", Futura, "Avenir Next", "Segoe UI", sans-serif',
+  frame: 'bevel',
+  radius: 0,
+};
+
 const ERA_UI: Partial<Record<EraId, UiTheme>> = {
   stone: STONE_UI,
   bronze: BRONZE_UI,
@@ -144,6 +161,7 @@ const ERA_UI: Partial<Record<EraId, UiTheme>> = {
   gunpowder: GUNPOWDER_UI,
   industrial: INDUSTRIAL_UI,
   modern: MODERN_UI,
+  future: FUTURE_UI,
 };
 
 /** The UI theme of an era; eras without their own theme use the latest earlier one. */

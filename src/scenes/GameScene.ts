@@ -618,7 +618,7 @@ export class GameScene extends Phaser.Scene {
 
   private abilityEffect(ability: AbilityDefinition, x: number, y: number): void {
     this.cameras.main.shake(200, 0.004);
-    this.particles.ring(x, y, ability.radius, ability.id === 'fireArrows' || ability.id === 'powderKeg' ? ART.flame : ART.ash);
+    this.particles.ring(x, y, ability.radius, ability.id === 'fireArrows' || ability.id === 'powderKeg' || ability.id === 'orbitalLaser' ? ART.flame : ART.ash);
     const scatter = (count: number, draw: (px: number, py: number) => void) => {
       for (let i = 0; i < count; i++) {
         const angle = Math.random() * Math.PI * 2;
@@ -657,6 +657,19 @@ export class GameScene extends Phaser.Scene {
             this.particles.burst(px, py, ART.dust, 6, 120, 6, 0.9);
           });
         }
+        break;
+      }
+      case 'orbitalLaser': {
+        sfx.play('laser');
+        // A beam from the top of the screen down onto the target, fading out.
+        const beam = this.add.graphics().setDepth(DEPTH.effects);
+        const top = this.view.top;
+        beam.fillStyle(SIGNAL.team, 0.25).fillRect(x - 26, top, 52, y - top);
+        beam.fillStyle(0x9ff0ff, 0.85).fillRect(x - 8, top, 16, y - top);
+        beam.fillStyle(0xffffff).fillRect(x - 3, top, 6, y - top);
+        beam.fillStyle(0x9ff0ff, 0.5).fillEllipse(x, y, ability.radius * 1.4, ability.radius * 0.5);
+        this.tweens.add({ targets: beam, alpha: 0, delay: 250, duration: 450, onComplete: () => beam.destroy() });
+        scatter(16, (px, py) => this.particles.burst(px, py, Math.random() < 0.5 ? ART.flame : ART.ember, 5, 150, 3.5, 0.7));
         break;
       }
       case 'portcullis': {

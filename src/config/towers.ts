@@ -211,6 +211,38 @@ export const TOWERS: Record<TowerTypeId, TowerType> = {
       { cost: 1100, damage: 1760, range: 370, cooldown: 2, splash: 105 },
     ],
   },
+  /** Future: a focused beam that burns through targets in quick pulses. */
+  laser: {
+    id: 'laser',
+    name: 'Laserturm',
+    era: 'future',
+    damageType: 'fire',
+    projectileSpeed: 2400,
+    projectile: 'beam',
+    sound: 'laser',
+    color: 0x2ad4ff,
+    levels: [
+      { cost: 1500, damage: 420, range: 300, cooldown: 0.3 },
+      { cost: 1050, damage: 580, range: 315, cooldown: 0.27 },
+      { cost: 1500, damage: 800, range: 330, cooldown: 0.24 },
+    ],
+  },
+  /** Future: a magnetic rail fires a slug whose shock wave flattens whole groups. */
+  railgun: {
+    id: 'railgun',
+    name: 'Railgun',
+    era: 'future',
+    damageType: 'blunt',
+    projectileSpeed: 2000,
+    projectile: 'slug',
+    sound: 'railgun',
+    color: 0x5a6672,
+    levels: [
+      { cost: 1800, damage: 3600, range: 440, cooldown: 2.6, splash: 85 },
+      { cost: 1250, damage: 5000, range: 460, cooldown: 2.4, splash: 90 },
+      { cost: 1800, damage: 7000, range: 480, cooldown: 2.2, splash: 100 },
+    ],
+  },
 
   // --- Barracks: soldiers block enemies on the path ---------------------------
   /** Stone age: two club warriors. */
@@ -315,6 +347,23 @@ export const TOWERS: Record<TowerTypeId, TowerType> = {
       { cost: 1000, damage: 830, range: 215, cooldown: 0.8, troops: { count: 3, hp: 11800, respawn: 5 } },
     ],
   },
+  /** Future: walking mechs that stamp on whatever reaches them. */
+  mechs: {
+    id: 'mechs',
+    name: 'Mech-Hangar',
+    era: 'future',
+    damageType: 'blunt',
+    projectileSpeed: 0,
+    projectile: 'stone',
+    sound: 'build',
+    color: 0x2ad4ff,
+    troop: { name: 'Mechs', color: 0x8a96a3 },
+    levels: [
+      { cost: 1600, damage: 900, range: 210, cooldown: 0.9, troops: { count: 3, hp: 13000, respawn: 7 } },
+      { cost: 1100, damage: 1250, range: 215, cooldown: 0.9, troops: { count: 3, hp: 18000, respawn: 6 } },
+      { cost: 1600, damage: 1700, range: 220, cooldown: 0.8, troops: { count: 3, hp: 25000, respawn: 5 } },
+    ],
+  },
 };
 
 export const TOWER_ORDER: readonly TowerTypeId[] = [
@@ -331,12 +380,15 @@ export const TOWER_ORDER: readonly TowerTypeId[] = [
   'howitzer',
   'sniper',
   'rocket',
+  'laser',
+  'railgun',
   'camp',
   'spearmen',
   'knights',
   'landsknechte',
   'riflemen',
   'commandos',
+  'mechs',
 ];
 
 /**

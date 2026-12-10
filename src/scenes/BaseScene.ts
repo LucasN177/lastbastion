@@ -161,6 +161,7 @@ export class BaseScene extends Phaser.Scene {
       if (!check.ok) {
         if (check.reason === 'levelsMissing') text = `Gewinne zuerst alle Level der ${getEra(this.save.era).name}`;
         else if (check.reason === 'notEnoughCoins') text = `Dir fehlen noch ${check.era.advanceCost - this.save.coins} Coins`;
+        else if (check.reason === 'maxEra') text = 'Die Bastion hat das letzte Zeitalter erreicht';
         else text = 'Weitere Zeitalter folgen bald';
       }
       requirement.setText(text);

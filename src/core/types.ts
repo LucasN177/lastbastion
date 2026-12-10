@@ -28,7 +28,11 @@ export type EnemyTypeId =
   | 'assault'
   | 'jeep'
   | 'battleTank'
-  | 'gunship';
+  | 'gunship'
+  | 'android'
+  | 'drone'
+  | 'hoverTank'
+  | 'mothership';
 export type TowerTypeId =
   | 'slingshot'
   | 'spear'
@@ -43,15 +47,18 @@ export type TowerTypeId =
   | 'howitzer'
   | 'sniper'
   | 'rocket'
+  | 'laser'
+  | 'railgun'
   | 'camp'
   | 'spearmen'
   | 'knights'
   | 'landsknechte'
   | 'riflemen'
-  | 'commandos';
+  | 'commandos'
+  | 'mechs';
 
 /** How a projectile is drawn. */
-export type ProjectileStyle = 'stone' | 'spear' | 'fire' | 'arrow' | 'boulder' | 'bolt' | 'ball' | 'shot' | 'rocket';
+export type ProjectileStyle = 'stone' | 'spear' | 'fire' | 'arrow' | 'boulder' | 'bolt' | 'ball' | 'shot' | 'rocket' | 'beam' | 'slug';
 
 /** Stich (pierce), Wucht (blunt), Feuer (fire). Later eras add explosive and energy. */
 export type DamageType = 'pierce' | 'blunt' | 'fire';
@@ -193,7 +200,7 @@ export interface Modifiers {
 
 // --- Abilities ---------------------------------------------------------------
 
-export type AbilityId = 'rockfall' | 'fireArrows' | 'portcullis' | 'powderKeg' | 'shrapnel' | 'artillery';
+export type AbilityId = 'rockfall' | 'fireArrows' | 'portcullis' | 'powderKeg' | 'shrapnel' | 'artillery' | 'orbitalLaser';
 
 /** An active ability the player aims at a point on the map. */
 export interface AbilityDefinition {
@@ -246,7 +253,12 @@ export type ResearchId =
   | 'scopes'
   | 'radar'
   | 'specialTraining'
-  | 'airSupport';
+  | 'airSupport'
+  | 'plasmaCells'
+  | 'gaussCoils'
+  | 'targetingAi'
+  | 'nanoArmor'
+  | 'orbitalUplink';
 
 /** One node of an era's research tree, bought with campaign coins. */
 export interface ResearchDefinition {

@@ -104,9 +104,9 @@ dem Spielcode geladen wird.
 
 ### 3.3 UI-Themes je Zeitalter
 
-Steinzeit bis Moderne sind umgesetzt (`STONE_UI`, `BRONZE_UI`, `MEDIEVAL_UI`,
-`GUNPOWDER_UI`, `INDUSTRIAL_UI`, `MODERN_UI` in `theme.ts`). Für die übrigen Zeitalter sind es Vorschläge. Bis sie umgesetzt sind, nutzen
-sie das Theme der letzten früheren Ära. `theme.test.ts` prüft jedes Theme auf die
+Alle Zeitalter sind umgesetzt (`STONE_UI`, `BRONZE_UI`, `MEDIEVAL_UI`, `GUNPOWDER_UI`,
+`INDUSTRIAL_UI`, `MODERN_UI`, `FUTURE_UI` in `theme.ts`). Eine neue Ära ohne eigenes Theme nutzt
+das Theme der letzten früheren Ära. `theme.test.ts` prüft jedes Theme auf die
 Kontrastregeln aus 3.1.
 
 | Zeitalter | Material und Motiv | `bg` | `panel` | `accent` | `textAccent` | Titelschrift |
@@ -131,6 +131,7 @@ zeichnet:
 | Schwarzpulver | `double` | Messinglinie innen, Marineblau | 2 |
 | Industrialisierung | `riveted` | Kupferwinkel mit Nieten auf Ruß | 0 |
 | Moderne | `double` | feine Olivlinie innen, harte Ecken | 0 |
+| Zukunft | `bevel` | abgeschrägte Ecken, zweite Leuchtkante innen | 0 |
 
 Kleine Elemente (unter 70 px) bekommen eine leichtere Form des Rahmens, die Kerben fallen dort
 weg. Spätere Ären ergänzen eigene Stile (Industrialisierung genietet, Zukunft abgeschrägt).
@@ -390,11 +391,11 @@ Stand: Meilenstein M6. Diese Punkte gleichen Code und Dokument an.
 
 | Thema | Heute | Ziel |
 |---|---|---|
-| UI-Theme | Steinzeit bis Moderne; spätere Ären erben die Moderne | Theme je Ära (3.3) |
+| UI-Theme | alle Ären | Theme je Ära (3.3) |
 | Sprites ab Schwarzpulver | nur Karte, Bauplätze und Fähigkeits-Symbol; Türme, Gegner, Soldaten, Gebäude sind Code-Grafik | Sprites je Ära |
 | Vorschau in der Levelauswahl | Code-Grafik (Fläche und Linie) | darf so bleiben, sie ist nur ein Schema |
-| Gebäudebilder | Steinzeit bis Moderne (2D); die 3D-Bastion nutzt ab Mittelalter dessen Modell | Bild je Ära |
-| Karten späterer Ären | eigenes Theme bis Moderne, danach Platzhalter `GREEN` | eigenes `EraTheme` |
+| Gebäudebilder | alle Ären (2D); die 3D-Bastion nutzt ab Mittelalter dessen Modell | Bild je Ära |
+| Karten | eigenes `EraTheme` je Ära; Kartenteile als Sprites bis Industrialisierung, Moderne und Zukunft als Code-Grafik | Kartenteile je Ära |
 | Titelschrift | Systemschriften je Ära (Georgia, Palatino, Constantia) | eigene WOFF2-Schrift je Ära |
 
 **Erledigt (Schritt 1):** Tokens, Schriftstufen und Knopfgrößen in `theme.ts`; alle Szenen nutzen
