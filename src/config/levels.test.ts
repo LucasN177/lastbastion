@@ -22,6 +22,9 @@ import {
   MEDIEVAL_1,
   MEDIEVAL_2,
   MEDIEVAL_3,
+  MODERN_1,
+  MODERN_2,
+  MODERN_3,
 } from './levels';
 import { ABILITIES } from './abilities';
 import { eraIndex, type EraId } from './eras';
@@ -78,6 +81,9 @@ const BASE = {
   /** Just reached industrialisation. */
   industrialStart: { palisade: 5, smithy: 5, market: 5, barracks: 4 },
   industrialMid: { palisade: 7, smithy: 7, market: 7, barracks: 6 },
+  /** Just reached the modern age. */
+  modernStart: { palisade: 6, smithy: 6, market: 6, barracks: 5 },
+  modernMid: { palisade: 7, smithy: 7, market: 7, barracks: 6 },
 } satisfies Record<string, Partial<Record<BuildingId, number>>>;
 
 /** Tower mixes a player of each era plausibly builds. */
@@ -87,6 +93,7 @@ const MIX = {
   medieval: ['crossbow', 'trebuchet', 'crossbow', 'archer', 'catapult'],
   gunpowder: ['musket', 'cannon', 'musket', 'crossbow', 'trebuchet'],
   industrial: ['gatling', 'howitzer', 'gatling', 'musket', 'cannon'],
+  modern: ['sniper', 'rocket', 'sniper', 'gatling', 'howitzer'],
 } satisfies Record<string, TowerTypeId[]>;
 
 function modifiers(setup: keyof typeof BASE): Modifiers {
@@ -170,6 +177,9 @@ describe('era balancing: new towers and base upgrades are needed, old towers fal
     { level: INDUSTRIAL_1, base: 'industrialStart', old: 'gunpowder', current: 'industrial' },
     { level: INDUSTRIAL_2, base: 'industrialMid', old: 'gunpowder', current: 'industrial' },
     { level: INDUSTRIAL_3, base: 'industrialMid', old: 'gunpowder', current: 'industrial' },
+    { level: MODERN_1, base: 'modernStart', old: 'industrial', current: 'modern' },
+    { level: MODERN_2, base: 'modernMid', old: 'industrial', current: 'modern' },
+    { level: MODERN_3, base: 'modernMid', old: 'industrial', current: 'modern' },
   ] as const;
 
   it.each(cases.map((c) => [c.level.id, c] as const))('%s', (_id, c) => {

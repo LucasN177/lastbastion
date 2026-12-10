@@ -253,4 +253,55 @@ export const ENEMIES: Record<EnemyTypeId, EnemyType> = {
     color: 0xb0aca0,
     boss: true,
   },
+
+  // --- Modern age ----------------------------------------------------------
+  /** Helmet and body armour: bullets lose some of their bite. */
+  assault: {
+    id: 'assault',
+    name: 'Sturmsoldat',
+    hp: 5200,
+    speed: 64,
+    reward: 24,
+    baseDamage: 1,
+    resist: { pierce: 0.85 },
+    radius: 15,
+    color: 0x5a6640,
+  },
+  /** An armed off-road car: very fast, thin skin. */
+  jeep: {
+    id: 'jeep',
+    name: 'Geländewagen',
+    hp: 6600,
+    speed: 132,
+    reward: 40,
+    baseDamage: 2,
+    resist: { fire: 1.15 },
+    radius: 19,
+    color: 0x7a7550,
+  },
+  /** Composite armour shrugs off bullets; warheads and fire still get through. */
+  battleTank: {
+    id: 'battleTank',
+    name: 'Kampfpanzer',
+    hp: 18500,
+    speed: 34,
+    reward: 100,
+    baseDamage: 8,
+    resist: { pierce: 0.6, blunt: 0.85, fire: 1.15 },
+    radius: 26,
+    color: 0x5b6346,
+  },
+  /** Boss: an armoured attack helicopter. */
+  gunship: {
+    id: 'gunship',
+    name: 'Kampfhubschrauber',
+    hp: 280000,
+    speed: 20,
+    reward: 1800,
+    baseDamage: 25,
+    resist: { blunt: 0.75, fire: 1.2 },
+    radius: 40,
+    color: 0x3f4a36,
+    boss: true,
+  },
 };

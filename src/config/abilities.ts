@@ -57,6 +57,17 @@ export const ABILITIES: Record<AbilityId, AbilityDefinition> = {
     damageType: 'pierce',
     stun: 0.8,
   },
+  artillery: {
+    id: 'artillery',
+    name: 'Artillerieschlag',
+    description: 'Eine Batterie feuert eine Salve auf das Ziel; die Einschläge werfen alle Gegner um.',
+    era: 'modern',
+    cooldown: 50,
+    radius: 140,
+    damage: 2600,
+    damageType: 'blunt',
+    stun: 1.2,
+  },
 };
 
-export const ABILITY_ORDER: readonly AbilityId[] = ['rockfall', 'fireArrows', 'portcullis', 'powderKeg', 'shrapnel'];
+export const ABILITY_ORDER: readonly AbilityId[] = ['rockfall', 'fireArrows', 'portcullis', 'powderKeg', 'shrapnel', 'artillery'];

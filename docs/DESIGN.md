@@ -104,8 +104,8 @@ dem Spielcode geladen wird.
 
 ### 3.3 UI-Themes je Zeitalter
 
-Steinzeit bis Industrialisierung sind umgesetzt (`STONE_UI`, `BRONZE_UI`, `MEDIEVAL_UI`,
-`GUNPOWDER_UI`, `INDUSTRIAL_UI` in `theme.ts`). Für die übrigen Zeitalter sind es Vorschläge. Bis sie umgesetzt sind, nutzen
+Steinzeit bis Moderne sind umgesetzt (`STONE_UI`, `BRONZE_UI`, `MEDIEVAL_UI`,
+`GUNPOWDER_UI`, `INDUSTRIAL_UI`, `MODERN_UI` in `theme.ts`). Für die übrigen Zeitalter sind es Vorschläge. Bis sie umgesetzt sind, nutzen
 sie das Theme der letzten früheren Ära. `theme.test.ts` prüft jedes Theme auf die
 Kontrastregeln aus 3.1.
 
@@ -130,6 +130,7 @@ zeichnet:
 | Mittelalter | `riveted` | Eisenwinkel mit Niete an jeder Ecke | 0 |
 | Schwarzpulver | `double` | Messinglinie innen, Marineblau | 2 |
 | Industrialisierung | `riveted` | Kupferwinkel mit Nieten auf Ruß | 0 |
+| Moderne | `double` | feine Olivlinie innen, harte Ecken | 0 |
 
 Kleine Elemente (unter 70 px) bekommen eine leichtere Form des Rahmens, die Kerben fallen dort
 weg. Spätere Ären ergänzen eigene Stile (Industrialisierung genietet, Zukunft abgeschrägt).
@@ -342,6 +343,9 @@ kommt; `GameScene` zeichnet es.
   ≤ 44 px): mehrere Varianten als Bilder eines Objekts, Fußpunkt als Anker. Fest gestreut je Level,
   kleine mindestens 44 px vom Weg und 40 px von Bauplätzen, große 80 und 64 px. Ruhiger und
   blasser als Einheiten, ohne Signalfarben.
+- Kartenteile kommen nur aus dem Atlas der eigenen Ära, nie aus einer früheren: Ihre Farben
+  gehören zum `EraTheme` ihrer Ära. Ären ohne eigene Kartenteile (Moderne, Zukunft) zeichnen die
+  Code-Grafik in ihren eigenen Farben.
 - Fehlt ein Teil im Atlas, zeichnet das Spiel dafür die Code-Grafik (Boden mit Tupfen, Weg als
   Linie, Bauplatz als Ring). Kommt ein Atlas erst während des Levels an, wird die Karte neu gezeichnet.
 
@@ -386,11 +390,11 @@ Stand: Meilenstein M6. Diese Punkte gleichen Code und Dokument an.
 
 | Thema | Heute | Ziel |
 |---|---|---|
-| UI-Theme | Steinzeit bis Industrialisierung; spätere Ären erben die Industrialisierung | Theme je Ära (3.3) |
+| UI-Theme | Steinzeit bis Moderne; spätere Ären erben die Moderne | Theme je Ära (3.3) |
 | Sprites ab Schwarzpulver | nur Karte, Bauplätze und Fähigkeits-Symbol; Türme, Gegner, Soldaten, Gebäude sind Code-Grafik | Sprites je Ära |
 | Vorschau in der Levelauswahl | Code-Grafik (Fläche und Linie) | darf so bleiben, sie ist nur ein Schema |
-| Gebäudebilder | Steinzeit bis Industrialisierung (2D); die 3D-Bastion nutzt ab Mittelalter dessen Modell | Bild je Ära |
-| Karten späterer Ären | eigenes Theme bis Industrialisierung, danach Platzhalter `GREEN` | eigenes `EraTheme` |
+| Gebäudebilder | Steinzeit bis Moderne (2D); die 3D-Bastion nutzt ab Mittelalter dessen Modell | Bild je Ära |
+| Karten späterer Ären | eigenes Theme bis Moderne, danach Platzhalter `GREEN` | eigenes `EraTheme` |
 | Titelschrift | Systemschriften je Ära (Georgia, Palatino, Constantia) | eigene WOFF2-Schrift je Ära |
 
 **Erledigt (Schritt 1):** Tokens, Schriftstufen und Knopfgrößen in `theme.ts`; alle Szenen nutzen

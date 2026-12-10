@@ -121,12 +121,29 @@ export const INDUSTRIAL_UI: UiTheme = {
   radius: 0,
 };
 
+/** Graphite and olive drab, hard edges, stencilled type. */
+export const MODERN_UI: UiTheme = {
+  bg: 0x101310,
+  panel: 0x1f2620,
+  panelRaised: 0x3a4638,
+  border: 0x4c5a48,
+  accent: 0x8fbf6a,
+  accentDim: 0x4a6238,
+  text: '#e8eee0',
+  textMuted: '#a6b09c',
+  textAccent: '#cfe8b0',
+  fontTitle: 'Bahnschrift, "DIN Alternate", "Arial Narrow", "Segoe UI", sans-serif',
+  frame: 'double',
+  radius: 0,
+};
+
 const ERA_UI: Partial<Record<EraId, UiTheme>> = {
   stone: STONE_UI,
   bronze: BRONZE_UI,
   medieval: MEDIEVAL_UI,
   gunpowder: GUNPOWDER_UI,
   industrial: INDUSTRIAL_UI,
+  modern: MODERN_UI,
 };
 
 /** The UI theme of an era; eras without their own theme use the latest earlier one. */

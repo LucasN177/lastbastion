@@ -179,6 +179,38 @@ export const TOWERS: Record<TowerTypeId, TowerType> = {
       { cost: 660, damage: 1060, range: 420, cooldown: 2.6, splash: 110 },
     ],
   },
+  /** Modern age: a marksman's nest with a scoped rifle that outranges everything. */
+  sniper: {
+    id: 'sniper',
+    name: 'Scharfschützen',
+    era: 'modern',
+    damageType: 'pierce',
+    projectileSpeed: 1800,
+    projectile: 'shot',
+    sound: 'gun',
+    color: 0x3c5a3c,
+    levels: [
+      { cost: 900, damage: 1150, range: 430, cooldown: 1.5 },
+      { cost: 620, damage: 1600, range: 450, cooldown: 1.4 },
+      { cost: 900, damage: 2250, range: 470, cooldown: 1.3 },
+    ],
+  },
+  /** Modern age: a rack of rockets whose warheads set the road on fire. */
+  rocket: {
+    id: 'rocket',
+    name: 'Raketenwerfer',
+    era: 'modern',
+    damageType: 'fire',
+    projectileSpeed: 620,
+    projectile: 'rocket',
+    sound: 'rocket',
+    color: 0x5b6346,
+    levels: [
+      { cost: 1100, damage: 900, range: 340, cooldown: 2.4, splash: 90 },
+      { cost: 760, damage: 1260, range: 355, cooldown: 2.2, splash: 95 },
+      { cost: 1100, damage: 1760, range: 370, cooldown: 2, splash: 105 },
+    ],
+  },
 
   // --- Barracks: soldiers block enemies on the path ---------------------------
   /** Stone age: two club warriors. */
@@ -266,6 +298,23 @@ export const TOWERS: Record<TowerTypeId, TowerType> = {
       { cost: 600, damage: 320, range: 210, cooldown: 0.9, troops: { count: 3, hp: 4400, respawn: 5 } },
     ],
   },
+  /** Modern age: special forces holding the road. */
+  commandos: {
+    id: 'commandos',
+    name: 'Kommandoposten',
+    era: 'modern',
+    damageType: 'pierce',
+    projectileSpeed: 0,
+    projectile: 'stone',
+    sound: 'build',
+    color: 0x3c5a3c,
+    troop: { name: 'Spezialkräfte', color: 0x6f7d52 },
+    levels: [
+      { cost: 1000, damage: 430, range: 205, cooldown: 0.9, troops: { count: 3, hp: 6200, respawn: 7 } },
+      { cost: 700, damage: 600, range: 210, cooldown: 0.9, troops: { count: 3, hp: 8600, respawn: 6 } },
+      { cost: 1000, damage: 830, range: 215, cooldown: 0.8, troops: { count: 3, hp: 11800, respawn: 5 } },
+    ],
+  },
 };
 
 export const TOWER_ORDER: readonly TowerTypeId[] = [
@@ -280,11 +329,14 @@ export const TOWER_ORDER: readonly TowerTypeId[] = [
   'cannon',
   'gatling',
   'howitzer',
+  'sniper',
+  'rocket',
   'camp',
   'spearmen',
   'knights',
   'landsknechte',
   'riflemen',
+  'commandos',
 ];
 
 /**

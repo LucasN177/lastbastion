@@ -8,7 +8,7 @@ import { sfx } from './sfx';
  * No files to download, and it never repeats exactly.
  */
 
-type Voice = 'pluck' | 'lyre' | 'flute' | 'organ';
+type Voice = 'pluck' | 'lyre' | 'flute' | 'organ' | 'synth';
 
 interface Mood {
   bpm: number;
@@ -32,6 +32,8 @@ const MOODS: Partial<Record<EraId, Mood>> = {
   gunpowder: { bpm: 104, root: 349.2, scale: [0, 2, 4, 5, 7, 9, 11], voice: 'flute', drums: [2, 0, 1, 1, 2, 0, 1, 0, 2, 0, 1, 1, 2, 1, 2, 0] },
   // A reedy organ over a machine-like beat, harmonic minor.
   industrial: { bpm: 112, root: 164.8, scale: [0, 2, 3, 5, 7, 8, 11], voice: 'organ', drums: [2, 0, 1, 0, 2, 0, 1, 0, 2, 0, 1, 0, 2, 1, 1, 1] },
+  // A filtered synth bass line over a tight rock beat, natural minor.
+  modern: { bpm: 124, root: 146.8, scale: [0, 2, 3, 5, 7, 8, 10], voice: 'synth', drums: [2, 0, 1, 0, 2, 1, 1, 0, 2, 0, 1, 0, 2, 1, 1, 1] },
 };
 
 /** The mood of an era; eras without their own use the latest earlier one. */
@@ -167,6 +169,20 @@ class Music {
         gain.gain.exponentialRampToValueAtTime(0.05, time + 0.03);
         gain.gain.setValueAtTime(0.05, time + length * 0.8);
         gain.gain.exponentialRampToValueAtTime(0.001, time + length + 0.1);
+        break;
+      }
+      case 'synth': {
+        // Sawtooth through a closing low-pass: a short, punchy pluck.
+        osc.type = 'sawtooth';
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(2400, time);
+        filter.frequency.exponentialRampToValueAtTime(500, time + length);
+        gain.connect(filter);
+        tail = filter;
+        gain.gain.setValueAtTime(0.001, time);
+        gain.gain.exponentialRampToValueAtTime(0.045, time + 0.01);
+        gain.gain.exponentialRampToValueAtTime(0.001, time + length + 0.05);
         break;
       }
       case 'flute': {

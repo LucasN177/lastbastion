@@ -33,8 +33,9 @@ const MIX: Record<string, readonly TowerTypeId[]> = {
   medieval: ['crossbow', 'trebuchet', 'crossbow', 'archer', 'catapult'],
   gunpowder: ['musket', 'cannon', 'musket', 'crossbow', 'trebuchet'],
   industrial: ['gatling', 'howitzer', 'gatling', 'musket', 'cannon'],
+  modern: ['sniper', 'rocket', 'sniper', 'gatling', 'howitzer'],
 };
-const BARRACKS: Record<string, TowerTypeId> = { stone: 'camp', bronze: 'spearmen', medieval: 'knights', gunpowder: 'landsknechte', industrial: 'riflemen' };
+const BARRACKS: Record<string, TowerTypeId> = { stone: 'camp', bronze: 'spearmen', medieval: 'knights', gunpowder: 'landsknechte', industrial: 'riflemen', modern: 'commandos' };
 
 export interface Attempt {
   level: string;

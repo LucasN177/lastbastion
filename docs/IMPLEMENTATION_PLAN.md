@@ -242,7 +242,7 @@ Erledigt:
 ### Zeitalter Schwarzpulver und Industrialisierung ✅
 
 - Je drei Level: Schwarzpulver „Die Schanze“, „Der Hafen“, „Die Zitadelle“; Industrialisierung
-  „Die Fabrik“, „Die Eisenbahn“, „Das Stahlwerk“. Die Kampagne endet vorerst mit dem Stahlwerk.
+  „Die Fabrik“, „Die Eisenbahn“, „Das Stahlwerk“.
 - Türme: Musketenturm (Stich), Kanone (Wucht, Fläche), Landsknechte (Truppen); Gatling (Stich,
   schnell), Haubitze (Wucht, Fläche, weit), Schützengraben (Truppen).
 - Gegner: Musketier, Pikenier, Kürassier, Boss Bombarde; Infanterie, Dragoner, Dampfpanzer, Boss
@@ -255,6 +255,27 @@ Erledigt:
 - Balancing-Erkenntnis: Bosse und Panzer mit starker Stich-Resistenz machten die Stich-Türme der
   eigenen Ära wertlos und das Spiel ohne Forschung unschaffbar; die Resistenzen sind abgeschwächt.
   Der Simulator kauft im Modus „ohne Forschung“ keine Forschung mehr.
+
+### Zeitalter Moderne ✅
+
+- Drei Level: „Der Stützpunkt“, „Die Autobahn“, „Der Flughafen“. Aufstieg kostet 5500 Coins
+  (vorher 8000: der Simulator musste dafür Industrie 1 zwölfmal wiederholen).
+- Türme: Scharfschützen (Stich, sehr weit), Raketenwerfer (Feuer, Fläche), Kommandoposten
+  (Truppen: Spezialkräfte). Gegner: Sturmsoldat, Geländewagen, Kampfpanzer, Boss Kampfhubschrauber.
+- Fähigkeit Artillerieschlag (Wucht + Betäubung), fünf Forschungen, zwei Gebäudestufen mit neuen
+  Namen (Betonbunker, Rüstungswerk, Handelszentrum, Militärbasis), Karten-, Musik- und UI-Theme.
+- Grafik: noch keine Low-Poly-Sprites, alles ist Code-Grafik in `draw.ts`. Kartenteile werden nicht
+  mehr aus früheren Ären geliehen, damit die Karte das eigene Farbthema zeigt.
+- Ab sechs Fähigkeiten werden die Knöpfe in der HUD-Leiste kleiner und rücken zusammen, Pause wird
+  schmaler. Das Baumenü hat drei Reihen à sechs.
+- Forschung für Fähigkeiten verkürzt ab hier keine Abklingzeit mehr (fünf Stufen à 15 % haben sie
+  schon auf ein Viertel gebracht), sie erhöht nur noch die Wirkung.
+- Balancing-Erkenntnis: Spieler erreichen die Moderne mit Gebäudestufe 4–6, nicht 9. Forschung
+  verdoppelt etwa den Schaden, deshalb gewinnt der Simulator mit Forschung fast fehlerfrei und
+  ohne Forschung nur knapp. Ein früher Vorstoß schneller Geländewagen kostet beide ein paar Leben,
+  bevor genug Türme stehen; so bleiben die Level mit Forschung bei zwei Sternen und sind ohne
+  Forschung schaffbar. „Die Autobahn“ hat nur acht Bauplätze, weil dort jeder Platz zwei
+  Straßen deckt und die alten Türme sonst mithalten.
 
 Offen:
 - Echte Grafik (Bilder für die Atlanten), Tests auf mehreren Geräten

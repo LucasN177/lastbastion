@@ -187,7 +187,8 @@ describe('eras', () => {
     expect(buildingName(BUILDINGS.palisade, 'stone')).toBe('Palisade');
     expect(buildingName(BUILDINGS.palisade, 'bronze')).toBe('Lehmmauer');
     expect(buildingName(BUILDINGS.palisade, 'medieval')).toBe('Steinmauer');
-    expect(buildingName(BUILDINGS.palisade, 'future')).toBe('Festungsring');
+    expect(buildingName(BUILDINGS.palisade, 'industrial')).toBe('Festungsring');
+    expect(buildingName(BUILDINGS.palisade, 'future')).toBe('Betonbunker');
   });
 
   it('repairs an unknown era in a save', () => {
