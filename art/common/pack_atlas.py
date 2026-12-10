@@ -6,6 +6,8 @@ Run from the repo root after rendering the assets (needs Pillow, not Blender):
 Reads  art/sprites/<era>/<category>/<id>_<state>_<frame>.png and <id>.pivot.json
 Writes public/sprites/<era>.webp + <era>.json (Phaser JSON hash: trimmed frames, pivot = anchor)
        and lists the eras in public/sprites/index.json.
+Map tiles ("tile": true in the pivot file) stay untrimmed, and every frame's edge pixels are copied into the
+gap around it, so repeated tiles show no seams when the GPU samples across the frame edge.
 """
 import json
 from pathlib import Path
@@ -17,7 +19,8 @@ SRC = ROOT / "art" / "sprites"
 OUT = ROOT / "public" / "sprites"
 ERAS = ["stone", "bronze", "medieval", "gunpowder", "industrial", "modern", "future"]
 WIDTH = 2048
-PAD = 2
+PAD = 4      # gap between frames; EXTRUDE px of it repeat the frame edge
+EXTRUDE = 1
 QUALITY = 88
 LIMIT = 1.5 * 1024 * 1024
 
@@ -28,22 +31,22 @@ def frames_of(era_dir):
         asset = png.stem.rsplit("_", 2)[0]
         pivot = json.loads((png.parent / f"{asset}.pivot.json").read_text())
         img = Image.open(png).convert("RGBA")
-        box = img.getchannel("A").point(lambda a: 255 if a > 2 else 0).getbbox() or (0, 0, 1, 1)
+        box = (0, 0, *img.size) if pivot.pop("tile", False) else             img.getchannel("A").point(lambda a: 255 if a > 2 else 0).getbbox() or (0, 0, 1, 1)
         yield f"{era_dir.name}/{category}/{png.stem}", img, box, pivot
 
 
 def shelf_pack(sizes, width):
     """Shelf packing, tallest first. Returns positions and the used height."""
     order = sorted(range(len(sizes)), key=lambda i: -sizes[i][1])
-    pos, x, y, shelf = [None] * len(sizes), 0, 0, 0
+    pos, x, y, shelf = [None] * len(sizes), EXTRUDE, EXTRUDE, 0
     for i in order:
         w, h = sizes[i]
-        if x + w > width:
-            x, y, shelf = 0, y + shelf + PAD, 0
+        if x + w + EXTRUDE > width:
+            x, y, shelf = EXTRUDE, y + shelf + PAD, 0
         pos[i] = (x, y)
         x += w + PAD
         shelf = max(shelf, h)
-    return pos, y + shelf
+    return pos, y + shelf + EXTRUDE
 
 
 def pack(era):
@@ -53,7 +56,14 @@ def pack(era):
     atlas = Image.new("RGBA", (WIDTH, height), (0, 0, 0, 0))
     frames = {}
     for (name, img, box, pivot), (w, h), (x, y) in zip(items, sizes, pos):
-        atlas.paste(img.crop(box), (x, y))
+        crop = img.crop(box)
+        atlas.paste(crop, (x, y))
+        for k in range(1, EXTRUDE + 1):  # repeat the edge pixels into the gap; the rows include the corners
+            atlas.paste(crop.crop((0, 0, 1, h)), (x - k, y))
+            atlas.paste(crop.crop((w - 1, 0, w, h)), (x + w - 1 + k, y))
+        for k in range(1, EXTRUDE + 1):
+            atlas.paste(atlas.crop((x - EXTRUDE, y, x + w + EXTRUDE, y + 1)), (x - EXTRUDE, y - k))
+            atlas.paste(atlas.crop((x - EXTRUDE, y + h - 1, x + w + EXTRUDE, y + h)), (x - EXTRUDE, y + h - 1 + k))
         frames[name] = {
             "frame": {"x": x, "y": y, "w": w, "h": h},
             "rotated": False,

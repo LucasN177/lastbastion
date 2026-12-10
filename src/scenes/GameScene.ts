@@ -56,7 +56,9 @@ import { FloatingTexts, Particles } from '../ui/effects';
 import { BUTTON, css, FONT_SANS, fontPx, MIN_TOUCH, SCRIM, SIGNAL, TYPE, UI } from '../ui/theme';
 import { attachViewport, computeView, type View } from '../ui/viewport';
 import { Bastion3D } from '../ui/bastion3d';
-import { addSpriteImage, ensureEraSprites, findSprite, SpriteLayer } from '../ui/sprites';
+import { addSpriteImage, addSpriteTiles, ensureEraSprites, findIcon, findSprite, SpriteLayer } from '../ui/sprites';
+import { SPRITE_SCALE } from '../ui/spriteFrames';
+import { GROUND_TILE, LANE_PIECES, lanePieces, scatterDecorations } from '../ui/mapLayout';
 import { addBlocker, CoinLabel, starsText, useEraTheme } from '../ui/widgets';
 
 const HUD_HEIGHT = 72;
@@ -64,6 +66,8 @@ const HUD_HEIGHT = 72;
 const ABILITY_X = 410;
 const ABILITY_STEP = 70;
 const SLOT_RADIUS = 30;
+/** How far the map continues beyond the play area, so wide and tall screens show no bars. */
+const MAP_MARGIN = 2000;
 const SPEEDS = [1, 2] as const;
 
 const DEPTH = { map: 0, slots: 3, towers: 4, units: 5, range: 6, effects: 7, hud: 10, menu: 20, overlay: 100 };
@@ -113,6 +117,10 @@ export class GameScene extends Phaser.Scene {
   private lastX = new Map<number, { x: number; left: boolean }>();
   private seenUnits = new Set<number>();
   private baseView!: Phaser.GameObjects.Container;
+  /** Route including its lead-in from outside the screen. */
+  private mapPoints: { x: number; y: number }[] = [];
+  private mapLayer?: Phaser.GameObjects.Container;
+  private readonly slotViews = new Map<string, Phaser.GameObjects.Image | Phaser.GameObjects.Arc>();
   private bastion?: Bastion3D;
   private particles!: Particles;
   private floating!: FloatingTexts;
@@ -192,7 +200,11 @@ export class GameScene extends Phaser.Scene {
     this.seenUnits = new Set();
     this.towerGraphics = this.add.graphics().setDepth(DEPTH.towers);
     this.units = this.add.graphics().setDepth(DEPTH.units);
-    ensureEraSprites(this, this.sim.level.era, () => this.drawTowers());
+    ensureEraSprites(this, this.sim.level.era, () => {
+      this.drawMapArt();
+      this.drawSlotArt();
+      this.drawTowers();
+    });
     // A resumed run starts with towers already standing.
     this.drawTowers();
     this.range = this.add.graphics().setDepth(DEPTH.range);
@@ -263,50 +275,17 @@ export class GameScene extends Phaser.Scene {
   // --- Map -----------------------------------------------------------------
 
   private drawMap(): void {
-    const g = this.add.graphics().setDepth(DEPTH.map);
     const theme = getEra(this.sim.level.era).theme;
-    // The map continues beyond the 1280×720 play area so wide and tall screens show no bars.
-    const margin = 2000;
-    g.fillStyle(theme.grass).fillRect(-margin, -margin, GAME_WIDTH + 2 * margin, GAME_HEIGHT + 2 * margin);
-
     // The route enters from far outside the screen.
     const route = this.sim.level.path;
     const [first, second] = [route[0]!, route[1]!];
     const length = Math.hypot(first.x - second.x, first.y - second.y);
     const points = [
-      { x: first.x + ((first.x - second.x) / length) * margin, y: first.y + ((first.y - second.y) / length) * margin },
+      { x: first.x + ((first.x - second.x) / length) * MAP_MARGIN, y: first.y + ((first.y - second.y) / length) * MAP_MARGIN },
       ...route,
     ];
-    const fullPath = new Path(points);
-
-    // Deterministic grass tufts, stones and bushes; sparse inside the play area, bushes only outside it.
-    let seed = 7 + this.levelIndex * 101;
-    const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    const spread = { x: 1400, y: 700 };
-    for (let i = 0; i < 1500; i++) {
-      const x = -spread.x + rand() * (GAME_WIDTH + 2 * spread.x);
-      const y = -spread.y + rand() * (GAME_HEIGHT + 2 * spread.y);
-      const inside = x > 0 && x < GAME_WIDTH && y > 0 && y < GAME_HEIGHT;
-      if (fullPath.distanceTo({ x, y }) < 40) continue;
-      if (!inside && i % 23 === 0) {
-        g.fillStyle(theme.grassDark, 0.95).fillCircle(x, y, 16 + rand() * 14);
-        g.fillStyle(theme.grassDark, 0.95).fillCircle(x + 14, y - 8, 12 + rand() * 10);
-      } else if (i % 7 === 0) g.fillStyle(ART.pebble, 0.8).fillCircle(x, y, 3 + rand() * 4);
-      else g.fillStyle(theme.grassDark, 0.9).fillEllipse(x, y, 10 + rand() * 18, 5 + rand() * 6);
-    }
-
-    for (const [width, color] of [
-      [60, theme.pathEdge],
-      [48, theme.path],
-    ] as const) {
-      g.lineStyle(width, color);
-      g.beginPath();
-      g.moveTo(points[0]!.x, points[0]!.y);
-      for (const p of points.slice(1)) g.lineTo(p.x, p.y);
-      g.strokePath();
-      g.fillStyle(color);
-      for (const p of points) g.fillCircle(p.x, p.y, width / 2);
-    }
+    this.mapPoints = points;
+    this.drawMapArt();
 
     const end = points.at(-1)!;
     this.baseView = this.add.container(end.x + 40, end.y).setDepth(DEPTH.towers);
@@ -338,17 +317,105 @@ export class GameScene extends Phaser.Scene {
     });
   }
 
-  private createSlots(): void {
+  /**
+   * Ground, decorations and lane: sprites where the era's atlas has them
+   * (DESIGN.md 7.5), else the code graphics. Drawn again when an atlas arrives.
+   */
+  private drawMapArt(): void {
+    this.mapLayer?.destroy();
+    const layer = (this.mapLayer = this.add.container(0, 0).setDepth(DEPTH.map));
+    const era = this.sim.level.era;
+    const theme = getEra(era).theme;
+    const points = this.mapPoints;
+    const fullPath = new Path(points);
+    const ground = findSprite(this, era, 'map', 'ground');
+    if (ground) {
+      // The map continues beyond the 1280×720 play area so wide and tall screens show no bars.
+      const start = -Math.ceil(MAP_MARGIN / GROUND_TILE) * GROUND_TILE;
+      layer.add(addSpriteTiles(this, ground, start, start, GAME_WIDTH - 2 * start, GAME_HEIGHT - 2 * start));
+      const small = findSprite(this, era, 'map', 'decoSmall');
+      const large = findSprite(this, era, 'map', 'decoLarge');
+      const area = { width: GAME_WIDTH, height: GAME_HEIGHT };
+      for (const deco of scatterDecorations(7 + this.levelIndex * 101, fullPath, this.sim.level.slots, area)) {
+        const sprite = deco.large ? large : small;
+        if (sprite) layer.add(addSpriteImage(this, sprite, deco.x, deco.y, 1, Math.floor(deco.pick * sprite.frames.length)));
+      }
+    } else {
+      const g = this.add.graphics();
+      layer.add(g);
+      g.fillStyle(theme.grass).fillRect(-MAP_MARGIN, -MAP_MARGIN, GAME_WIDTH + 2 * MAP_MARGIN, GAME_HEIGHT + 2 * MAP_MARGIN);
+      // Deterministic grass tufts, stones and bushes; sparse inside the play area, bushes only outside it.
+      let seed = 7 + this.levelIndex * 101;
+      const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+      const spread = { x: 1400, y: 700 };
+      for (let i = 0; i < 1500; i++) {
+        const x = -spread.x + rand() * (GAME_WIDTH + 2 * spread.x);
+        const y = -spread.y + rand() * (GAME_HEIGHT + 2 * spread.y);
+        const inside = x > 0 && x < GAME_WIDTH && y > 0 && y < GAME_HEIGHT;
+        if (fullPath.distanceTo({ x, y }) < 40) continue;
+        if (!inside && i % 23 === 0) {
+          g.fillStyle(theme.grassDark, 0.95).fillCircle(x, y, 16 + rand() * 14);
+          g.fillStyle(theme.grassDark, 0.95).fillCircle(x + 14, y - 8, 12 + rand() * 10);
+        } else if (i % 7 === 0) g.fillStyle(ART.pebble, 0.8).fillCircle(x, y, 3 + rand() * 4);
+        else g.fillStyle(theme.grassDark, 0.9).fillEllipse(x, y, 10 + rand() * 18, 5 + rand() * 6);
+      }
+    }
+
+    const pieces = lanePieces(points);
+    const tiles = new Map(LANE_PIECES.map((id) => [id, findSprite(this, era, 'map', id)]));
+    if (pieces && [...tiles.values()].every(Boolean)) {
+      for (const piece of pieces) {
+        const image = addSpriteImage(this, tiles.get(piece.id)!, piece.x, piece.y).setOrigin(0);
+        const crop = piece.crop;
+        if (crop) image.setCrop(crop.x / SPRITE_SCALE, crop.y / SPRITE_SCALE, crop.w / SPRITE_SCALE, crop.h / SPRITE_SCALE);
+        layer.add(image);
+      }
+      return;
+    }
+    const g = this.add.graphics();
+    layer.add(g);
+    for (const [width, color] of [
+      [60, theme.pathEdge],
+      [48, theme.path],
+    ] as const) {
+      g.lineStyle(width, color);
+      g.beginPath();
+      g.moveTo(points[0]!.x, points[0]!.y);
+      for (const p of points.slice(1)) g.lineTo(p.x, p.y);
+      g.strokePath();
+      g.fillStyle(color);
+      for (const p of points) g.fillCircle(p.x, p.y, width / 2);
+    }
+  }
+
+  /** The building spots: the era's plinth sprite, else a ring. Drawn again when an atlas arrives. */
+  private drawSlotArt(): void {
+    for (const view of this.slotViews.values()) view.destroy();
+    this.slotViews.clear();
+    const sprite = findSprite(this, this.sim.level.era, 'map', 'slot');
     for (const slot of this.sim.level.slots) {
-      this.add
-        .circle(slot.x, slot.y, SLOT_RADIUS, SIGNAL.shadow, 0.22)
-        .setStrokeStyle(3, UI.accent, 0.7)
-        .setDepth(DEPTH.slots);
+      const view = sprite
+        ? addSpriteImage(this, sprite, slot.x, slot.y)
+        : this.add.circle(slot.x, slot.y, SLOT_RADIUS, SIGNAL.shadow, 0.22).setStrokeStyle(3, UI.accent, 0.7);
+      this.slotViews.set(slot.id, view.setDepth(DEPTH.slots));
+    }
+  }
+
+  private createSlots(): void {
+    this.drawSlotArt();
+    for (const slot of this.sim.level.slots) {
+      // Hover (mouse only) lifts the plinth a little; the selection ring comes from markSlot().
+      const hover = (on: boolean) => {
+        const view = this.slotViews.get(slot.id);
+        view?.setScale((view instanceof Phaser.GameObjects.Image ? SPRITE_SCALE : 1) * (on ? 1.08 : 1));
+      };
       this.add
         .zone(slot.x, slot.y, MIN_TOUCH, MIN_TOUCH)
         .setDepth(DEPTH.slots)
         .setInteractive({ useHandCursor: true })
-        .on('pointerdown', () => this.onSlotPressed(slot));
+        .on('pointerdown', () => this.onSlotPressed(slot))
+        .on('pointerover', () => hover(true))
+        .on('pointerout', () => hover(false));
     }
 
     // Tapping anywhere else closes popups.
@@ -375,8 +442,10 @@ export class GameScene extends Phaser.Scene {
     const style = { fontFamily: FONT_SANS, fontSize: fontPx('h3'), color: UI.text };
     this.coinsLabel = new CoinLabel(this, 0, 0).setDepth(DEPTH.hud);
 
-    const heart = this.add.graphics().setDepth(DEPTH.hud);
-    heart.fillStyle(SIGNAL.hp).fillCircle(-8, -6, 9).fillCircle(8, -6, 9).fillTriangle(-17, -2, 17, -2, 0, 16);
+    const heartSprite = findIcon(this, 'heart');
+    const heart = heartSprite ? addSpriteImage(this, heartSprite, 0, 0) : this.add.graphics();
+    if (!heartSprite) (heart as Phaser.GameObjects.Graphics).fillStyle(SIGNAL.hp).fillCircle(-8, -6, 9).fillCircle(8, -6, 9).fillTriangle(-17, -2, 17, -2, 0, 16);
+    heart.setDepth(DEPTH.hud);
     this.hpText = this.add.text(0, 0, '', style).setOrigin(0, 0.5).setDepth(DEPTH.hud);
 
     this.waveText = this.add
@@ -662,11 +731,19 @@ export class GameScene extends Phaser.Scene {
       const kind = this.add
         .text(0, 34, type.troop ? 'Truppen' : DAMAGE_TYPE_NAMES[type.damageType], { fontFamily: FONT_SANS, fontSize: fontPx('small'), color: UI.textMuted })
         .setOrigin(0.5);
+      // The damage type as a symbol too (DESIGN.md 7.3), so it does not hang on reading the word.
+      const kindSprite = findIcon(this, type.troop ? 'troops' : type.damageType);
+      const kindIcon = kindSprite ? [addSpriteImage(this, kindSprite, 0, 34)] : [];
+      if (kindSprite) {
+        const iconW = 28;
+        kind.setOrigin(0, 0.5).setX((iconW - kind.width) / 2);
+        kindIcon[0]!.setX(kind.x - iconW / 2 - 2);
+      }
       const costText = this.add.text(0, 62, `${cost}`, { fontFamily: FONT_SANS, fontSize: fontPx('h3'), color: UI.textAccent }).setOrigin(0.5);
       const hit = this.add.zone(0, 0, cardW, cardH).setInteractive({ useHandCursor: true });
       hit.on('pointerover', () => this.previewRange(slot, this.sim.rangeOf(type.levels[0]!.range)));
       hit.on('pointerdown', () => this.tryBuild(slot, id));
-      card.add([bg, icon, name, kind, costText, hit]);
+      card.add([bg, icon, name, kind, ...kindIcon, costText, hit]);
       popup.add(card);
       return { card, costText, cost };
     });
@@ -904,7 +981,10 @@ export class GameScene extends Phaser.Scene {
       if (sprite) sprites.draw(sprite, tower.x, tower.y);
       else drawTower(g, tower.type.id, tower.x, tower.y);
       drawLevelPips(g, tower.x, tower.y + 36, tower.level, tower.type.levels.length);
-      if (tower.rally) drawRallyFlag(g, tower.rally.x + 22, tower.rally.y, tower.type.troop!.color, 0.85);
+      if (!tower.rally) continue;
+      const flag = findIcon(this, 'rally');
+      if (flag) sprites.draw(flag, tower.rally.x + 22, tower.rally.y + 6, { alpha: 0.9 });
+      else drawRallyFlag(g, tower.rally.x + 22, tower.rally.y, tower.type.troop!.color, 0.85);
     }
     sprites.end();
   }

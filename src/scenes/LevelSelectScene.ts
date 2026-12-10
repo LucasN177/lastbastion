@@ -11,7 +11,7 @@ import { addPanel } from '../ui/Panel';
 import { ART } from '../ui/draw';
 import { BUTTON, css, FONT_SANS, fontPx, SIGNAL, TYPE, UI } from '../ui/theme';
 import { attachViewport } from '../ui/viewport';
-import { addTitle, CoinLabel, starsText, useEraTheme } from '../ui/widgets';
+import { addStars, addTitle, CoinLabel, useEraTheme } from '../ui/widgets';
 
 const CARD_W = 330;
 const CARD_H = 330;
@@ -124,9 +124,7 @@ export class LevelSelectScene extends Phaser.Scene {
       .text(0, 12, `Level ${index + 1}`, { fontFamily: FONT_SANS, fontSize: fontPx('body'), color: UI.textMuted })
       .setOrigin(0.5);
     const name = this.add.text(0, 46, level.name, { fontFamily: UI.fontTitle, fontSize: fontPx('h3'), color: UI.text }).setOrigin(0.5);
-    const stars = this.add
-      .text(0, 92, starsText(progress?.stars ?? 0), { fontFamily: FONT_SANS, fontSize: fontPx('h2'), color: UI.textAccent })
-      .setOrigin(0.5);
+    const stars = addStars(this, 0, 92, progress?.stars ?? 0);
     const run = loadRun();
     const resume = unlocked && run?.levelId === level.id;
     let info = `${level.waves.length} Wellen · Belohnung ${level.reward}`;
@@ -143,7 +141,7 @@ export class LevelSelectScene extends Phaser.Scene {
       bg.setFillStyle(UI.panel);
       if (unlocked) this.scene.start('Game', { levelIndex: index, resume });
     });
-    card.add([bg, preview, number, name, stars, detail, hit]);
+    card.add([bg, preview, number, name, ...stars, detail, hit]);
   }
 }
 

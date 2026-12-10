@@ -55,9 +55,22 @@ export function findSprite(
   return found ?? undefined;
 }
 
-/** A still image of a sprite's first frame, for icons and buildings. */
-export function addSpriteImage(scene: Phaser.Scene, sprite: ResolvedSprite, x: number, y: number, scale = 1): Phaser.GameObjects.Image {
-  return scene.add.image(x, y, atlasKey(sprite.era), sprite.frames[0]).setScale(SPRITE_SCALE * scale);
+/** A still image of one frame of a sprite (default the first), for icons, buildings and map pieces. */
+export function addSpriteImage(scene: Phaser.Scene, sprite: ResolvedSprite, x: number, y: number, scale = 1, frame = 0): Phaser.GameObjects.Image {
+  return scene.add.image(x, y, atlasKey(sprite.era), sprite.frames[frame]).setScale(SPRITE_SCALE * scale);
+}
+
+/** A sprite frame repeated over a w × h area (game px) with its top-left at (x, y): the map ground. */
+export function addSpriteTiles(scene: Phaser.Scene, sprite: ResolvedSprite, x: number, y: number, w: number, h: number): Phaser.GameObjects.TileSprite {
+  return scene.add
+    .tileSprite(x, y, w / SPRITE_SCALE, h / SPRITE_SCALE, atlasKey(sprite.era), sprite.frames[0])
+    .setOrigin(0)
+    .setScale(SPRITE_SCALE);
+}
+
+/** A signal icon (coin, heart, star, …): the same in every era, kept in the first era's atlas. */
+export function findIcon(scene: Phaser.Scene, id: string): ResolvedSprite | undefined {
+  return findSprite(scene, 'stone', 'icon', id);
 }
 
 export interface SpriteDrawOptions {
