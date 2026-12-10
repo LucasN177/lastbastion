@@ -57,7 +57,7 @@ import { BUTTON, css, FONT_SANS, fontPx, MIN_TOUCH, SCRIM, SIGNAL, TYPE, UI } fr
 import { attachViewport, computeView, type View } from '../ui/viewport';
 import { Bastion3D } from '../ui/bastion3d';
 import { addSpriteImage, addSpriteTiles, ensureEraSprites, findIcon, findSprite, SpriteLayer } from '../ui/sprites';
-import { SPRITE_SCALE } from '../ui/spriteFrames';
+import { SPRITE_SCALE, type ResolvedSprite } from '../ui/spriteFrames';
 import { GROUND_TILE, LANE_PIECES, lanePieces, scatterDecorations } from '../ui/mapLayout';
 import { addBlocker, CoinLabel, starsText, useEraTheme } from '../ui/widgets';
 
@@ -65,6 +65,8 @@ const HUD_HEIGHT = 72;
 /** Ability buttons in the HUD bar: x of the first one and spacing. */
 const ABILITY_X = 410;
 const ABILITY_STEP = 70;
+/** From six abilities on, the buttons shrink and move closer so the bar still fits beside Pause. */
+const ABILITY_COMPACT = { x: 395, step: 58, radius: 26 };
 const SLOT_RADIUS = 30;
 /** How far the map continues beyond the play area, so wide and tall screens show no bars. */
 const MAP_MARGIN = 2000;
@@ -328,13 +330,13 @@ export class GameScene extends Phaser.Scene {
     const theme = getEra(era).theme;
     const points = this.mapPoints;
     const fullPath = new Path(points);
-    const ground = findSprite(this, era, 'map', 'ground');
+    const ground = this.mapSprite('ground');
     if (ground) {
       // The map continues beyond the 1280×720 play area so wide and tall screens show no bars.
       const start = -Math.ceil(MAP_MARGIN / GROUND_TILE) * GROUND_TILE;
       layer.add(addSpriteTiles(this, ground, start, start, GAME_WIDTH - 2 * start, GAME_HEIGHT - 2 * start));
-      const small = findSprite(this, era, 'map', 'decoSmall');
-      const large = findSprite(this, era, 'map', 'decoLarge');
+      const small = this.mapSprite('decoSmall');
+      const large = this.mapSprite('decoLarge');
       const area = { width: GAME_WIDTH, height: GAME_HEIGHT };
       for (const deco of scatterDecorations(7 + this.levelIndex * 101, fullPath, this.sim.level.slots, area)) {
         const sprite = deco.large ? large : small;
@@ -362,7 +364,7 @@ export class GameScene extends Phaser.Scene {
     }
 
     const pieces = lanePieces(points);
-    const tiles = new Map(LANE_PIECES.map((id) => [id, findSprite(this, era, 'map', id)]));
+    const tiles = new Map(LANE_PIECES.map((id) => [id, this.mapSprite(id)]));
     if (pieces && [...tiles.values()].every(Boolean)) {
       for (const piece of pieces) {
         const image = addSpriteImage(this, tiles.get(piece.id)!, piece.x, piece.y).setOrigin(0);
@@ -388,11 +390,20 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
+  /**
+   * A map piece from the level era's own atlas. Map art is never borrowed from an earlier era:
+   * its colours belong to that era's theme, so eras without their own pieces draw the code graphics.
+   */
+  private mapSprite(id: string): ResolvedSprite | undefined {
+    const found = findSprite(this, this.sim.level.era, 'map', id);
+    return found?.era === this.sim.level.era ? found : undefined;
+  }
+
   /** The building spots: the era's plinth sprite, else a ring. Drawn again when an atlas arrives. */
   private drawSlotArt(): void {
     for (const view of this.slotViews.values()) view.destroy();
     this.slotViews.clear();
-    const sprite = findSprite(this, this.sim.level.era, 'map', 'slot');
+    const sprite = this.mapSprite('slot');
     for (const slot of this.sim.level.slots) {
       const view = sprite
         ? addSpriteImage(this, sprite, slot.x, slot.y)
@@ -456,7 +467,7 @@ export class GameScene extends Phaser.Scene {
     const pause = new Button(this, {
       x: 820,
       y: HUD_HEIGHT / 2,
-      width: 100,
+      width: this.abilityLayout.compact ? 84 : 100,
       height: BUTTON.S,
       label: 'Pause',
       fontSize: TYPE.body,
@@ -500,8 +511,9 @@ export class GameScene extends Phaser.Scene {
       this.hpText.setPosition(left + 252, y);
       this.waveButton.setPosition(right - 140, y);
       this.speedButton.setPosition(right - 350, y);
-      pause.setPosition(right - 460, y);
-      const abilitiesEnd = this.sim.abilities.length > 0 ? ABILITY_X + (this.sim.abilities.length - 1) * ABILITY_STEP + 40 : 380;
+      pause.setPosition(right - (this.abilityLayout.compact ? 445 : 460), y);
+      const { x: abilityX, step } = this.abilityLayout;
+      const abilitiesEnd = this.sim.abilities.length > 0 ? abilityX + (this.sim.abilities.length - 1) * step + 40 : 380;
       // Four or more abilities leave no room in the bar: the wave count moves under the wave button.
       if (this.sim.abilities.length > 3) this.waveText.setPosition(right - 140, top + HUD_HEIGHT + 26).setFontSize(fontPx('body')).setStroke(css(SIGNAL.shadow), 4);
       else this.waveText.setPosition((left + abilitiesEnd + right - 510) / 2, y);
@@ -511,9 +523,15 @@ export class GameScene extends Phaser.Scene {
 
   // --- Abilities -------------------------------------------------------------
 
+  /** Where the round ability buttons sit in the HUD bar. */
+  private get abilityLayout(): { x: number; step: number; radius: number; compact: boolean } {
+    if (this.sim.abilities.length > 5) return { ...ABILITY_COMPACT, compact: true };
+    return { x: ABILITY_X, step: ABILITY_STEP, radius: 29, compact: false };
+  }
+
   /** Round ability buttons inside the HUD bar, so they never cover the map. */
   private createAbilityBar(): void {
-    const radius = 29;
+    const { radius } = this.abilityLayout;
     for (const ability of this.sim.abilities) {
       const container = this.add.container(0, 0).setDepth(DEPTH.hud);
       const bg = this.add.circle(0, 0, radius, UI.panel, 0.94);
@@ -536,7 +554,7 @@ export class GameScene extends Phaser.Scene {
       this.abilityViews.push({ ability, container, overlay, ring, timer, radius });
     }
     this.layoutHud.push(() => {
-      this.abilityViews.forEach((view, i) => view.container.setPosition(this.view.left + ABILITY_X + i * ABILITY_STEP, this.view.top + HUD_HEIGHT / 2));
+      this.abilityViews.forEach((view, i) => view.container.setPosition(this.view.left + this.abilityLayout.x + i * this.abilityLayout.step, this.view.top + HUD_HEIGHT / 2));
     });
   }
 
@@ -600,7 +618,7 @@ export class GameScene extends Phaser.Scene {
 
   private abilityEffect(ability: AbilityDefinition, x: number, y: number): void {
     this.cameras.main.shake(200, 0.004);
-    this.particles.ring(x, y, ability.radius, ability.id === 'fireArrows' || ability.id === 'powderKeg' ? ART.flame : ART.ash);
+    this.particles.ring(x, y, ability.radius, ability.id === 'fireArrows' || ability.id === 'powderKeg' || ability.id === 'orbitalLaser' ? ART.flame : ART.ash);
     const scatter = (count: number, draw: (px: number, py: number) => void) => {
       for (let i = 0; i < count; i++) {
         const angle = Math.random() * Math.PI * 2;
@@ -626,6 +644,34 @@ export class GameScene extends Phaser.Scene {
         sfx.play('cannon');
         scatter(18, (px, py) => this.particles.burst(px, py, Math.random() < 0.6 ? ART.iron : ART.ember, 4, 220, 2.5, 0.45));
         break;
+      case 'artillery': {
+        sfx.play('cannon');
+        // A salvo: the shells land one after another across the area.
+        for (let i = 0; i < 6; i++) {
+          this.time.delayedCall(i * 90, () => {
+            const angle = Math.random() * Math.PI * 2;
+            const dist = Math.random() * ability.radius * 0.8;
+            const px = x + Math.cos(angle) * dist;
+            const py = y + Math.sin(angle) * dist;
+            this.particles.burst(px, py, Math.random() < 0.5 ? ART.flame : ART.ember, 6, 200, 4, 0.5);
+            this.particles.burst(px, py, ART.dust, 6, 120, 6, 0.9);
+          });
+        }
+        break;
+      }
+      case 'orbitalLaser': {
+        sfx.play('laser');
+        // A beam from the top of the screen down onto the target, fading out.
+        const beam = this.add.graphics().setDepth(DEPTH.effects);
+        const top = this.view.top;
+        beam.fillStyle(SIGNAL.team, 0.25).fillRect(x - 26, top, 52, y - top);
+        beam.fillStyle(0x9ff0ff, 0.85).fillRect(x - 8, top, 16, y - top);
+        beam.fillStyle(0xffffff).fillRect(x - 3, top, 6, y - top);
+        beam.fillStyle(0x9ff0ff, 0.5).fillEllipse(x, y, ability.radius * 1.4, ability.radius * 0.5);
+        this.tweens.add({ targets: beam, alpha: 0, delay: 250, duration: 450, onComplete: () => beam.destroy() });
+        scatter(16, (px, py) => this.particles.burst(px, py, Math.random() < 0.5 ? ART.flame : ART.ember, 5, 150, 3.5, 0.7));
+        break;
+      }
       case 'portcullis': {
         sfx.play('baseHit');
         const g = this.add.graphics().setDepth(DEPTH.effects);

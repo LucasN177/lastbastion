@@ -126,6 +126,52 @@ export function drawTower(g: Phaser.GameObjects.Graphics, id: TowerTypeId, x: nu
       g.lineStyle(2 * s, 0x2b2b2b).strokeRect(x - 24 * s, y - 2 * s, 48 * s, 18 * s);
       break;
     }
+    case 'sniper': {
+      // Concrete watchtower with a camouflage net and a long scoped rifle.
+      g.fillStyle(0x6e6e68).fillRect(x - 22 * s, y - 10 * s, 44 * s, 34 * s);
+      g.fillStyle(0x8a8a82).fillRect(x - 18 * s, y - 6 * s, 36 * s, 26 * s);
+      g.fillStyle(0x2b2b2b).fillRect(x - 12 * s, y - 2 * s, 24 * s, 6 * s);
+      g.fillStyle(0x4c5a3a).fillTriangle(x - 28 * s, y - 8 * s, x + 28 * s, y - 8 * s, x, y - 30 * s);
+      g.fillStyle(0x6f7d52);
+      for (const [dx, dy] of [[-14, -12], [4, -18], [12, -11], [-4, -22]] as const) g.fillCircle(x + dx * s, y + dy * s, 4 * s);
+      g.lineStyle(3 * s, 0x1f1f1f).lineBetween(x - 6 * s, y - 6 * s, x + 30 * s, y - 20 * s);
+      g.fillStyle(0x1f1f1f).fillRect(x + 4 * s, y - 16 * s, 10 * s, 4 * s);
+      break;
+    }
+    case 'rocket': {
+      // Truck-mounted launcher: a box of tubes raised on a turntable.
+      g.fillStyle(0x2b2b2b).fillCircle(x - 16 * s, y + 18 * s, 7 * s).fillCircle(x + 16 * s, y + 18 * s, 7 * s);
+      g.fillStyle(0x5b6346).fillRect(x - 26 * s, y + 2 * s, 52 * s, 14 * s);
+      g.fillStyle(0x45493a).fillRect(x - 8 * s, y - 4 * s, 16 * s, 8 * s);
+      g.fillStyle(0x6f7a55).fillRect(x - 18 * s, y - 28 * s, 34 * s, 24 * s);
+      g.fillStyle(0x1f1f1f);
+      for (const dx of [-12, -2, 8]) for (const dy of [-22, -12]) g.fillCircle(x + (dx + 2) * s, y + (dy + 2) * s, 3.5 * s);
+      g.fillStyle(0xd84315).fillTriangle(x + 16 * s, y - 26 * s, x + 26 * s, y - 22 * s, x + 16 * s, y - 18 * s);
+      break;
+    }
+    case 'laser': {
+      // An alloy pylon with a glowing lens on a turret ring.
+      g.fillStyle(0x3a4450).fillCircle(x, y + 4 * s, 24 * s);
+      g.fillStyle(0x8a96a3).fillCircle(x, y + 4 * s, 18 * s);
+      g.lineStyle(2 * s, 0x2ad4ff, 0.8).strokeCircle(x, y + 4 * s, 18 * s);
+      g.fillStyle(0xc8d2dc).fillRoundedRect(x - 7 * s, y - 30 * s, 14 * s, 34 * s, 5 * s);
+      g.fillStyle(0x2ad4ff, 0.35).fillCircle(x, y - 28 * s, 11 * s);
+      g.fillStyle(0x9ff0ff).fillCircle(x, y - 28 * s, 6 * s);
+      g.fillStyle(0xffffff).fillCircle(x - 2 * s, y - 30 * s, 2 * s);
+      break;
+    }
+    case 'railgun': {
+      // Two long rails on a heavy mount, charged blue at the muzzle.
+      g.fillStyle(0x3a4450).fillRect(x - 24 * s, y + 4 * s, 48 * s, 18 * s);
+      g.fillStyle(0x5a6672).fillRoundedRect(x - 16 * s, y - 8 * s, 30 * s, 16 * s, 4 * s);
+      g.lineStyle(5 * s, 0x8a96a3);
+      g.lineBetween(x - 10 * s, y - 6 * s, x + 26 * s, y - 32 * s);
+      g.lineBetween(x - 4 * s, y + 2 * s, x + 30 * s, y - 24 * s);
+      g.lineStyle(2 * s, 0x2ad4ff, 0.9);
+      for (const t of [0.35, 0.6, 0.85]) g.lineBetween(x + (-10 + 36 * t) * s, y + (-6 - 26 * t) * s, x + (-4 + 34 * t) * s, y + (2 - 26 * t) * s);
+      g.fillStyle(0x9ff0ff).fillCircle(x + 29 * s, y - 29 * s, 3.5 * s);
+      break;
+    }
     case 'camp': {
       // Hide tent with crossed clubs.
       g.fillStyle(0x6d4c2a).fillTriangle(x - 26 * s, y + 20 * s, x + 26 * s, y + 20 * s, x, y - 24 * s);
@@ -186,6 +232,30 @@ export function drawTower(g: Phaser.GameObjects.Graphics, id: TowerTypeId, x: nu
       g.fillStyle(0x1e88e5).fillRect(x - 22 * s, y - 40 * s, 16 * s, 10 * s);
       break;
     }
+    case 'commandos': {
+      // Camouflaged command post: a tent behind a sandbag wall, with a radio mast.
+      g.fillStyle(0x4c5a3a).fillTriangle(x - 26 * s, y + 6 * s, x + 26 * s, y + 6 * s, x, y - 24 * s);
+      g.fillStyle(0x6f7d52).fillTriangle(x - 16 * s, y + 6 * s, x + 4 * s, y + 6 * s, x - 6 * s, y - 12 * s);
+      g.fillStyle(0xb8a77a);
+      for (let i = 0; i < 4; i++) g.fillEllipse(x - 19 * s + i * 13 * s, y + 12 * s, 14 * s, 9 * s);
+      g.lineStyle(1.5 * s, 0x8a7a54);
+      for (let i = 0; i < 4; i++) g.strokeEllipse(x - 19 * s + i * 13 * s, y + 12 * s, 14 * s, 9 * s);
+      g.lineStyle(2 * s, 0x2b2b2b).lineBetween(x + 20 * s, y + 4 * s, x + 20 * s, y - 40 * s);
+      g.lineBetween(x + 14 * s, y - 32 * s, x + 26 * s, y - 32 * s);
+      g.fillStyle(0x1e88e5).fillRect(x + 20 * s, y - 40 * s, 14 * s, 8 * s);
+      break;
+    }
+    case 'mechs': {
+      // A hangar with a lit door and a mech head peeking over the roof.
+      g.fillStyle(0x3a4450).fillRoundedRect(x - 26 * s, y - 14 * s, 52 * s, 36 * s, { tl: 18 * s, tr: 18 * s, bl: 0, br: 0 });
+      g.fillStyle(0x8a96a3).fillRoundedRect(x - 12 * s, y - 34 * s, 24 * s, 18 * s, 6 * s);
+      g.fillStyle(0x2ad4ff).fillRect(x - 7 * s, y - 28 * s, 14 * s, 4 * s);
+      g.fillStyle(0x9ff0ff, 0.85).fillRect(x - 12 * s, y + 2 * s, 24 * s, 20 * s);
+      g.lineStyle(2 * s, 0x3a4450);
+      for (const dy of [7, 12, 17]) g.lineBetween(x - 12 * s, y + dy * s, x + 12 * s, y + dy * s);
+      g.fillStyle(0x1e88e5).fillRect(x + 16 * s, y - 12 * s, 8 * s, 6 * s);
+      break;
+    }
   }
 }
 
@@ -210,6 +280,18 @@ export function drawSoldier(g: Phaser.GameObjects.Graphics, kind: TowerTypeId, x
     case 'riflemen':
       g.fillStyle(0x55553a).fillEllipse(x, y - r * 0.5, r * 1.6, r * 0.8);
       g.lineStyle(2.5, 0x3a2a1c).lineBetween(x + 4, y + 6, x + 13, y - 8);
+      break;
+    case 'mechs':
+      // A square visor and an arm cannon.
+      g.fillStyle(0x5a6672).fillRect(x - 6, y - 7, 12, 8);
+      g.fillStyle(0x2ad4ff).fillRect(x - 4, y - 5, 8, 2);
+      g.lineStyle(4, 0x3a4450).lineBetween(x + 5, y + 4, x + 14, y - 2);
+      break;
+    case 'commandos':
+      // Helmet with goggles and a carbine.
+      g.fillStyle(0x4c5a3a).fillEllipse(x, y - r * 0.45, r * 1.7, r * 0.9);
+      g.fillStyle(0x2b2b2b).fillRect(x - 5, y - 3, 10, 3);
+      g.lineStyle(3, 0x1f1f1f).lineBetween(x + 3, y + 6, x + 13, y - 6);
       break;
     default:
       g.fillStyle(0x8c8c9c).fillRect(x - 5, y - 6, 10, 4);
@@ -266,6 +348,24 @@ export function drawAbilityIcon(g: Phaser.GameObjects.Graphics, id: AbilityId, x
         g.lineBetween(x + Math.cos(a) * 16, y - 12 + Math.sin(a) * 10, x + Math.cos(a) * 26, y - 12 + Math.sin(a) * 18);
       }
       break;
+    case 'artillery':
+      // Three shells falling onto a crosshair.
+      g.lineStyle(2.5, 0xe0e0e0, 0.9).strokeCircle(x, y + 8, 14);
+      g.lineBetween(x - 20, y + 8, x + 20, y + 8).lineBetween(x, y - 12, x, y + 28);
+      for (const [dx, dy] of [[-14, -18], [0, -24], [14, -18]] as const) {
+        g.fillStyle(0x5b6346).fillRoundedRect(x + dx - 4, y + dy - 6, 8, 14, 3);
+        g.fillStyle(0xd84315).fillTriangle(x + dx - 4, y + dy + 8, x + dx + 4, y + dy + 8, x + dx, y + dy + 14);
+      }
+      break;
+    case 'orbitalLaser':
+      // A satellite firing a beam straight down onto a burning spot.
+      g.fillStyle(0x2ad4ff, 0.3).fillRect(x - 6, y - 14, 12, 36);
+      g.fillStyle(0x9ff0ff).fillRect(x - 2, y - 14, 4, 36);
+      g.fillStyle(0xf28c28).fillEllipse(x, y + 22, 26, 8);
+      g.fillStyle(0xffd54f).fillEllipse(x, y + 22, 12, 4);
+      g.fillStyle(0x8a96a3).fillRect(x - 6, y - 26, 12, 12);
+      g.fillStyle(0x1f3a56).fillRect(x - 22, y - 24, 14, 8).fillRect(x + 8, y - 24, 14, 8);
+      break;
   }
 }
 
@@ -285,7 +385,7 @@ export function drawLevelPips(g: Phaser.GameObjects.Graphics, x: number, y: numb
 }
 
 /** Round-bodied enemies get a dark outline for contrast. */
-const OUTLINED = new Set<EnemyTypeId>(['tribesman', 'wolf', 'brute', 'shieldbearer', 'mammoth', 'warrior', 'footman', 'knight', 'musketeer', 'pikeman', 'infantry']);
+const OUTLINED = new Set<EnemyTypeId>(['tribesman', 'wolf', 'brute', 'shieldbearer', 'mammoth', 'warrior', 'footman', 'knight', 'musketeer', 'pikeman', 'infantry', 'assault', 'android']);
 
 export function drawEnemy(g: Phaser.GameObjects.Graphics, enemy: Enemy): void {
   const { x, y } = enemy;
@@ -407,6 +507,78 @@ export function drawEnemy(g: Phaser.GameObjects.Graphics, enemy: Enemy): void {
       g.fillStyle(0x8a8678).fillTriangle(x - r * 1.25, y - r * 0.3, x - r * 1.6, y - r * 0.85, x - r * 1.6, y + r * 0.25);
       g.fillStyle(0x4a3220).fillRect(x - r * 0.3, y + r * 0.3, r * 0.6, r * 0.25);
       break;
+    case 'assault':
+      // Helmet, body armour and an assault rifle.
+      g.fillStyle(color).fillCircle(x, y, r);
+      g.fillStyle(0x3e4530).fillRect(x - r * 0.6, y + r * 0.05, r * 1.2, r * 0.5);
+      g.fillStyle(0x4a5236).fillEllipse(x, y - r * 0.4, r * 1.6, r * 0.8);
+      g.lineStyle(3, 0x1f1f1f).lineBetween(x + r * 0.3, y + r * 0.5, x + r * 1.4, y - r * 0.5);
+      break;
+    case 'jeep':
+      g.fillStyle(0x1f1f1f).fillCircle(x - r * 0.7, y + r * 0.55, r * 0.35).fillCircle(x + r * 0.7, y + r * 0.55, r * 0.35);
+      g.fillStyle(color).fillRoundedRect(x - r * 1.15, y - r * 0.35, r * 2.3, r * 0.85, 4);
+      g.fillStyle(0x9fb4c0).fillRect(x + r * 0.2, y - r * 0.75, r * 0.5, r * 0.45);
+      g.fillStyle(0x5a5a3d).fillRect(x - r * 0.9, y - r * 0.6, r * 0.9, r * 0.3);
+      g.lineStyle(2.5, 0x1f1f1f).lineBetween(x - r * 0.4, y - r * 0.6, x + r * 0.4, y - r * 1.1);
+      break;
+    case 'battleTank':
+      // Flat turret with a long gun on wide tracks.
+      g.fillStyle(0x2b2b2b).fillRoundedRect(x - r * 1.15, y + r * 0.2, r * 2.3, r * 0.65, 8);
+      g.fillStyle(0x3c3c3c);
+      for (const dx of [-0.8, -0.4, 0, 0.4, 0.8]) g.fillCircle(x + dx * r, y + r * 0.52, r * 0.14);
+      g.fillStyle(color).fillRect(x - r * 1.0, y - r * 0.35, r * 2.0, r * 0.6);
+      g.fillStyle(0x6b7352).fillRoundedRect(x - r * 0.55, y - r * 0.85, r * 1.05, r * 0.55, 6);
+      g.lineStyle(r * 0.18, 0x45493a).lineBetween(x + r * 0.45, y - r * 0.6, x + r * 1.55, y - r * 0.7);
+      break;
+    case 'gunship':
+      // Seen from above-front: a slim body, stub wings with rockets, the rotor disc.
+      g.fillStyle(0x000000, 0.18).fillEllipse(x, y + r * 0.9, r * 2.2, r * 0.45);
+      g.lineStyle(r * 0.18, color).lineBetween(x - r * 1.6, y - r * 0.35, x - r * 0.4, y - r * 0.3);
+      g.fillStyle(0x2b2b2b).fillRect(x - r * 1.7, y - r * 0.7, r * 0.12, r * 0.7);
+      g.fillStyle(color).fillEllipse(x, y - r * 0.25, r * 1.9, r * 0.9);
+      g.fillStyle(0x9fb4c0).fillEllipse(x + r * 0.6, y - r * 0.4, r * 0.6, r * 0.45);
+      g.fillStyle(0x2b2b2b).fillRect(x - r * 0.5, y + r * 0.1, r * 1.0, r * 0.18);
+      g.fillStyle(0xd84315).fillCircle(x - r * 0.45, y + r * 0.2, r * 0.1).fillCircle(x + r * 0.45, y + r * 0.2, r * 0.1);
+      g.lineStyle(3, 0x1f1f1f, 0.55).lineBetween(x - r * 1.5, y - r * 0.85, x + r * 1.5, y - r * 0.65);
+      g.fillStyle(0x1f1f1f).fillCircle(x, y - r * 0.75, r * 0.1);
+      break;
+    case 'android':
+      // A metal head with a glowing visor and an arm blade.
+      g.fillStyle(color).fillCircle(x, y, r);
+      g.fillStyle(0x5a6672).fillRoundedRect(x - r * 0.55, y - r * 0.75, r * 1.1, r * 0.7, 3);
+      g.fillStyle(0xff5252).fillRect(x - r * 0.4, y - r * 0.5, r * 0.8, r * 0.18);
+      g.lineStyle(3, 0xc8d2dc).lineBetween(x + r * 0.6, y + r * 0.4, x + r * 1.4, y - r * 0.6);
+      break;
+    case 'drone':
+      // Four rotors around a small body with a red sensor.
+      g.lineStyle(3, 0x2b2f36);
+      g.lineBetween(x - r * 0.9, y - r * 0.6, x + r * 0.9, y + r * 0.2).lineBetween(x + r * 0.9, y - r * 0.6, x - r * 0.9, y + r * 0.2);
+      g.fillStyle(0x8a96a3, 0.55);
+      for (const [dx, dy] of [[-0.9, -0.6], [0.9, -0.6], [-0.9, 0.2], [0.9, 0.2]] as const) g.fillEllipse(x + dx * r, y + dy * r, r * 0.9, r * 0.35);
+      g.fillStyle(color).fillRoundedRect(x - r * 0.45, y - r * 0.5, r * 0.9, r * 0.6, 4);
+      g.fillStyle(0xff5252).fillCircle(x + r * 0.2, y - r * 0.2, r * 0.13);
+      break;
+    case 'hoverTank':
+      // A hull floating on a blue glow, with a twin-barrel turret.
+      g.fillStyle(0x2ad4ff, 0.35).fillEllipse(x, y + r * 0.55, r * 2.1, r * 0.5);
+      g.fillStyle(color).fillRoundedRect(x - r * 1.1, y - r * 0.3, r * 2.2, r * 0.75, 10);
+      g.fillStyle(0x3a4450).fillRect(x - r * 1.0, y + r * 0.25, r * 2.0, r * 0.15);
+      g.fillStyle(0x8a96a3).fillRoundedRect(x - r * 0.5, y - r * 0.8, r * 1.0, r * 0.55, 8);
+      g.lineStyle(r * 0.12, 0x3a4450);
+      g.lineBetween(x + r * 0.4, y - r * 0.65, x + r * 1.5, y - r * 0.7).lineBetween(x + r * 0.4, y - r * 0.45, x + r * 1.5, y - r * 0.5);
+      g.fillStyle(0x2ad4ff).fillCircle(x - r * 0.2, y - r * 0.55, r * 0.08);
+      break;
+    case 'mothership':
+      // A flat disc with a domed bridge and a ring of lights.
+      g.fillStyle(0x000000, 0.2).fillEllipse(x, y + r * 0.9, r * 2.4, r * 0.5);
+      g.fillStyle(0x2ad4ff, 0.25).fillEllipse(x, y + r * 0.2, r * 1.4, r * 0.4);
+      g.fillStyle(color).fillEllipse(x, y - r * 0.15, r * 2.8, r * 0.9);
+      g.fillStyle(0x5a6672).fillEllipse(x, y - r * 0.25, r * 2.2, r * 0.55);
+      g.fillStyle(0x8fa3b2).fillEllipse(x, y - r * 0.5, r * 0.9, r * 0.55);
+      g.fillStyle(0x9ff0ff, 0.7).fillEllipse(x + r * 0.1, y - r * 0.6, r * 0.4, r * 0.2);
+      g.fillStyle(0xff5252);
+      for (const dx of [-1.15, -0.6, 0, 0.6, 1.15]) g.fillCircle(x + dx * r, y - r * 0.05 + Math.abs(dx) * r * -0.05, r * 0.07);
+      break;
     default:
       g.fillStyle(color).fillCircle(x, y, r);
   }
@@ -478,6 +650,26 @@ export function drawProjectile(
     case 'shot':
       // A bright streak; the ball itself is too small to see.
       g.lineStyle(2, 0xffe082, 0.9).lineBetween(p.x - Math.cos(angle) * 12, p.y - Math.sin(angle) * 12, p.x, p.y);
+      break;
+    case 'rocket': {
+      // A short body with a flame trail behind it.
+      const cx = Math.cos(angle);
+      const cy = Math.sin(angle);
+      g.fillStyle(0xf28c28, 0.8).fillTriangle(p.x - cx * 10 - cy * 3, p.y - cy * 10 + cx * 3, p.x - cx * 10 + cy * 3, p.y - cy * 10 - cx * 3, p.x - cx * 22, p.y - cy * 22);
+      g.lineStyle(4, 0x5b6346).lineBetween(p.x - cx * 10, p.y - cy * 10, p.x, p.y);
+      g.fillStyle(0xd84315).fillCircle(p.x, p.y, 2.5);
+      break;
+    }
+    case 'beam':
+      // A pulse of light with a soft glow.
+      g.lineStyle(6, 0x2ad4ff, 0.3).lineBetween(p.x - Math.cos(angle) * 30, p.y - Math.sin(angle) * 30, p.x, p.y);
+      g.lineStyle(2, 0xe6f6ff).lineBetween(p.x - Math.cos(angle) * 30, p.y - Math.sin(angle) * 30, p.x, p.y);
+      break;
+    case 'slug':
+      // A dark slug with a long, bright wake.
+      g.lineStyle(3, 0x9ff0ff, 0.6).lineBetween(p.x - Math.cos(angle) * 34, p.y - Math.sin(angle) * 34, p.x, p.y);
+      g.fillStyle(0x3a4450).fillCircle(p.x, p.y, 4);
+      g.fillStyle(0xe6f6ff).fillCircle(p.x, p.y, 1.5);
       break;
     case 'boulder':
       g.fillStyle(0x000000, 0.25).fillCircle(p.x + 4, p.y + 6, 9);
@@ -556,6 +748,32 @@ export function drawBase(g: Phaser.GameObjects.Graphics, era: EraId): void {
       for (const dx of [-14, 0, 14]) g.fillCircle(dx, 6, 2).fillCircle(dx, 34, 2);
       g.fillStyle(0xf0c674, 0.8).fillRect(-50, -26, 14, 12).fillRect(-30, -26, 14, 12);
       break;
+    case 'modern':
+      // Concrete command bunker with a radar dish, a blast door and the flag.
+      g.fillStyle(0x7a7a72).fillRoundedRect(-66, -36, 132, 76, { tl: 18, tr: 18, bl: 0, br: 0 });
+      g.fillStyle(0x8e8e86).fillRect(-58, -26, 116, 10);
+      g.fillStyle(0x2b2b2b).fillRect(-44, -10, 22, 6).fillRect(22, -10, 22, 6);
+      g.fillStyle(0x4c5a3a).fillRect(-20, 0, 40, 40);
+      g.lineStyle(2, 0x2b2b2b).lineBetween(-20, 20, 20, 20).lineBetween(0, 0, 0, 40);
+      g.lineStyle(3, 0x3c3c3c).lineBetween(-36, -36, -36, -60);
+      g.fillStyle(0xbfc5c9).fillEllipse(-36, -66, 30, 14);
+      g.fillStyle(0x3c3c3c).fillCircle(-36, -66, 3);
+      g.lineStyle(3, 0x3c3c3c).lineBetween(40, -36, 40, -90);
+      g.fillStyle(0x1e88e5).fillRect(40, -90, 26, 16);
+      break;
+    case 'future':
+      // An alloy citadel under a shimmering energy dome.
+      g.fillStyle(0x3a4450).fillRect(-62, -30, 124, 70);
+      g.fillStyle(0x5a6672).fillRect(-50, -54, 100, 26);
+      g.fillStyle(0x8a96a3).fillRect(-14, -84, 28, 32);
+      g.fillStyle(0x9ff0ff, 0.9).fillRect(-44, -46, 88, 6).fillRect(-8, -78, 16, 6);
+      g.fillStyle(0x2ad4ff, 0.85).fillRect(-18, 0, 36, 40);
+      g.fillStyle(0x9ff0ff).fillRect(-18, 0, 36, 4);
+      g.fillStyle(0x2ad4ff, 0.12).fillCircle(0, -10, 86);
+      g.lineStyle(2, 0x2ad4ff, 0.55).strokeCircle(0, -10, 86);
+      g.lineStyle(3, 0x3a4450).lineBetween(46, -30, 46, -100);
+      g.fillStyle(0x1e88e5).fillRect(46, -100, 26, 16);
+      break;
     default:
       // Stone keep with battlements and a banner.
       g.fillStyle(0x6a665e).fillRect(-60, -46, 120, 86);
@@ -616,7 +834,9 @@ function drawStoneBuilding(g: Phaser.GameObjects.Graphics, id: BuildingId, x: nu
  */
 export function drawBuilding(g: Phaser.GameObjects.Graphics, id: BuildingId, era: EraId, x: number, y: number): void {
   const index = ERAS.findIndex((e) => e.id === era);
-  if (index >= ERAS.findIndex((e) => e.id === 'industrial')) drawIndustrialBuilding(g, id, x, y);
+  if (index >= ERAS.findIndex((e) => e.id === 'future')) drawFutureBuilding(g, id, x, y);
+  else if (index >= ERAS.findIndex((e) => e.id === 'modern')) drawModernBuilding(g, id, x, y);
+  else if (index >= ERAS.findIndex((e) => e.id === 'industrial')) drawIndustrialBuilding(g, id, x, y);
   else if (index >= ERAS.findIndex((e) => e.id === 'gunpowder')) drawGunpowderBuilding(g, id, x, y);
   else if (index >= ERAS.findIndex((e) => e.id === 'medieval')) drawMedievalBuilding(g, id, x, y);
   else if (index >= ERAS.findIndex((e) => e.id === 'bronze')) drawBronzeBuilding(g, id, x, y);
@@ -781,6 +1001,100 @@ function drawIndustrialBuilding(g: Phaser.GameObjects.Graphics, id: BuildingId, 
       g.fillStyle(0x2b2b2b).fillCircle(x, y - 26, 8);
       g.lineStyle(2, 0xf0c674).lineBetween(x, y - 26, x, y - 32).lineBetween(x, y - 26, x + 5, y - 26);
       g.fillStyle(0x8e8a82).fillRect(x - 64, y + 30, 128, 6);
+      break;
+  }
+}
+
+/** Modern age: concrete, camouflage, glass and steel. */
+function drawModernBuilding(g: Phaser.GameObjects.Graphics, id: BuildingId, x: number, y: number): void {
+  switch (id) {
+    case 'palisade':
+      // A row of concrete barriers in front of a rounded bunker.
+      g.fillStyle(0x7a7a72).fillRoundedRect(x - 50, y - 34, 100, 40, { tl: 20, tr: 20, bl: 0, br: 0 });
+      g.fillStyle(0x2b2b2b).fillRect(x - 30, y - 18, 60, 6);
+      g.fillStyle(0x9a9a92);
+      for (let i = 0; i < 6; i++) {
+        const bx = x - 66 + i * 24;
+        g.fillTriangle(bx, y + 32, bx + 20, y + 32, bx + 10, y + 2);
+        g.fillRect(bx + 5, y + 6, 10, 26);
+      }
+      break;
+    case 'smithy':
+      // Arms factory: a flat hall with a sawtooth roof and a tank on the yard.
+      g.fillStyle(0x8e8e86).fillRect(x - 66, y - 14, 96, 48);
+      g.fillStyle(0x9fb4c0);
+      for (let i = 0; i < 4; i++) g.fillTriangle(x - 66 + i * 24, y - 14, x - 42 + i * 24, y - 14, x - 42 + i * 24, y - 32);
+      g.fillStyle(0x2b2b2b).fillRect(x - 26, y + 10, 26, 24);
+      g.fillStyle(0x2b2b2b).fillRoundedRect(x + 34, y + 20, 36, 12, 5);
+      g.fillStyle(0x5b6346).fillRect(x + 36, y + 10, 32, 12).fillRect(x + 44, y + 2, 16, 10);
+      g.lineStyle(3, 0x45493a).lineBetween(x + 58, y + 6, x + 72, y + 2);
+      break;
+    case 'barracks':
+      // Military base: barrack blocks, a helipad and the flag.
+      g.fillStyle(0x6f7d52).fillRect(x - 66, y - 10, 70, 22).fillRect(x - 66, y + 16, 70, 18);
+      g.fillStyle(0x4c5a3a).fillRect(x - 66, y - 14, 70, 4).fillRect(x - 66, y + 12, 70, 4);
+      g.fillStyle(0x55585a).fillCircle(x + 36, y + 10, 24);
+      g.lineStyle(3, 0xe0e0e0).strokeCircle(x + 36, y + 10, 18);
+      g.lineBetween(x + 29, y + 2, x + 29, y + 18).lineBetween(x + 43, y + 2, x + 43, y + 18).lineBetween(x + 29, y + 10, x + 43, y + 10);
+      g.lineStyle(3, 0x3c3c3c).lineBetween(x + 64, y + 34, x + 64, y - 50);
+      g.fillStyle(0x1e88e5).fillRect(x + 64, y - 50, 22, 14);
+      break;
+    case 'market':
+      // Trade centre: a glass tower next to a low office block.
+      g.fillStyle(0x5d7f96).fillRect(x - 20, y - 56, 44, 90);
+      g.lineStyle(1.5, 0x9fc4dc, 0.8);
+      for (let i = 1; i < 9; i++) g.lineBetween(x - 20, y - 56 + i * 10, x + 24, y - 56 + i * 10);
+      g.lineBetween(x + 2, y - 56, x + 2, y + 34);
+      g.fillStyle(0x8e8e86).fillRect(x - 64, y - 6, 42, 40).fillRect(x + 26, y + 4, 40, 30);
+      g.fillStyle(0xf0c674, 0.7);
+      for (const dy of [2, 16]) for (const dx of [-58, -44, -32]) g.fillRect(x + dx, y + dy, 8, 8);
+      break;
+  }
+}
+
+/** Future: alloy, energy and light. */
+function drawFutureBuilding(g: Phaser.GameObjects.Graphics, id: BuildingId, x: number, y: number): void {
+  switch (id) {
+    case 'palisade':
+      // A shield wall: emitter pylons with an energy curtain between them.
+      g.fillStyle(0x2ad4ff, 0.25).fillRect(x - 60, y - 34, 120, 58);
+      g.lineStyle(2, 0x9ff0ff, 0.7);
+      for (let i = 0; i < 5; i++) g.lineBetween(x - 60, y - 26 + i * 12, x + 60, y - 26 + i * 12);
+      for (const dx of [-66, -6, 54]) {
+        g.fillStyle(0x3a4450).fillRect(x + dx, y - 44, 12, 76);
+        g.fillStyle(0x9ff0ff).fillCircle(x + dx + 6, y - 46, 5);
+      }
+      g.fillStyle(0x5a6672).fillRect(x - 70, y + 24, 140, 10);
+      break;
+    case 'smithy':
+      // Nano factory: a sleek hall with a printing arm and a glowing part.
+      g.fillStyle(0x5a6672).fillRoundedRect(x - 66, y - 18, 110, 52, { tl: 24, tr: 4, bl: 0, br: 0 });
+      g.fillStyle(0x9ff0ff, 0.8).fillRect(x - 56, y - 6, 90, 6);
+      g.fillStyle(0x3a4450).fillRect(x - 26, y + 10, 30, 24);
+      g.lineStyle(4, 0x8a96a3).lineBetween(x + 48, y + 34, x + 48, y - 20).lineBetween(x + 48, y - 20, x + 66, y - 4);
+      g.fillStyle(0x2ad4ff).fillRect(x + 58, y + 18, 16, 16);
+      g.fillStyle(0x9ff0ff).fillCircle(x + 66, y - 2, 3);
+      break;
+    case 'barracks':
+      // Command centre: a domed tower and a landing ring.
+      g.fillStyle(0x3a4450).fillRect(x - 60, y - 2, 64, 36);
+      g.fillStyle(0x8a96a3).fillEllipse(x - 28, y - 2, 64, 30);
+      g.fillStyle(0x9ff0ff, 0.8).fillEllipse(x - 28, y - 8, 28, 12);
+      g.fillStyle(0x5a6672).fillEllipse(x + 40, y + 22, 54, 20);
+      g.lineStyle(2, 0x2ad4ff).strokeEllipse(x + 40, y + 22, 42, 14);
+      g.lineStyle(3, 0x3a4450).lineBetween(x + 64, y + 20, x + 64, y - 50);
+      g.fillStyle(0x1e88e5).fillRect(x + 64, y - 50, 22, 14);
+      break;
+    case 'market':
+      // Trade network: two slim towers linked by light, a data sphere above.
+      g.fillStyle(0x3a4450).fillRect(x - 50, y - 50, 28, 84).fillRect(x + 22, y - 36, 28, 70);
+      g.fillStyle(0x9ff0ff, 0.7);
+      for (let i = 0; i < 6; i++) g.fillRect(x - 46, y - 44 + i * 13, 20, 4);
+      for (let i = 0; i < 5; i++) g.fillRect(x + 26, y - 30 + i * 13, 20, 4);
+      g.lineStyle(2, 0x2ad4ff, 0.8).lineBetween(x - 22, y - 20, x + 22, y - 10).lineBetween(x - 22, y + 4, x + 22, y + 14);
+      g.fillStyle(0x2ad4ff, 0.35).fillCircle(x, y - 58, 14);
+      g.fillStyle(0x9ff0ff).fillCircle(x, y - 58, 7);
+      g.fillStyle(0x5a6672).fillRect(x - 64, y + 30, 128, 6);
       break;
   }
 }

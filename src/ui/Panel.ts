@@ -54,6 +54,14 @@ export class Panel extends Phaser.GameObjects.Graphics {
     const w = this.panelWidth;
     const h = this.panelHeight;
     const r = Math.min(UI.radius, w / 4, h / 4);
+    if (UI.frame === 'bevel') {
+      // Cut corners: the outline itself is an octagon.
+      const points = bevelPoints(w, h, bevelCut(w, h));
+      this.fillStyle(this.fillColor, this.panelAlpha).fillPoints(points, true);
+      this.lineStyle(this.lineWidth, this.strokeColor).strokePoints(points, true);
+      drawFrame(this, w, h, this.strokeColor);
+      return this;
+    }
     this.fillStyle(this.fillColor, this.panelAlpha);
     if (r > 0) this.fillRoundedRect(-w / 2, -h / 2, w, h, r);
     else this.fillRect(-w / 2, -h / 2, w, h);
@@ -107,7 +115,37 @@ function drawFrame(g: Phaser.GameObjects.Graphics, w: number, h: number, color: 
       }
       break;
     }
+    case 'bevel': {
+      // A faint second outline just inside, like light caught in the glass edge.
+      const inset = small ? 3 : 5;
+      const cut = Math.max(2, bevelCut(w, h) - inset / 2);
+      g.lineStyle(1, color, small ? 0.35 : 0.5);
+      g.strokePoints(bevelPoints(w - 2 * inset, h - 2 * inset, cut), true);
+      break;
+    }
   }
+}
+
+/** How far the corners of a bevelled panel are cut. */
+function bevelCut(w: number, h: number): number {
+  return Math.min(Math.min(w, h) < 70 ? 7 : 14, w / 4, h / 4);
+}
+
+/** The corners of a w × h rectangle centred on (0, 0) with each corner cut by `cut`. */
+function bevelPoints(w: number, h: number, cut: number): Phaser.Math.Vector2[] {
+  const x = w / 2;
+  const y = h / 2;
+  const corners: [number, number][] = [
+    [-x + cut, -y],
+    [x - cut, -y],
+    [x, -y + cut],
+    [x, y - cut],
+    [x - cut, y],
+    [-x + cut, y],
+    [-x, y - cut],
+    [-x, -y + cut],
+  ];
+  return corners.map(([px, py]) => new Phaser.Math.Vector2(px, py));
 }
 
 export function addPanel(scene: Phaser.Scene, x: number, y: number, width: number, height: number, options?: PanelOptions): Panel {

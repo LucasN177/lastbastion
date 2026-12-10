@@ -8,6 +8,9 @@ export type SfxName =
   | 'fire'
   | 'gun'
   | 'cannon'
+  | 'rocket'
+  | 'laser'
+  | 'railgun'
   | 'hit'
   | 'kill'
   | 'baseHit'
@@ -19,7 +22,7 @@ export type SfxName =
   | 'lost';
 
 /** Minimum seconds between two plays of the same sound, so big waves don't turn into noise. */
-const MIN_GAP: Partial<Record<SfxName, number>> = { shoot: 0.07, spear: 0.08, fire: 0.1, gun: 0.06, cannon: 0.15, hit: 0.05, kill: 0.06 };
+const MIN_GAP: Partial<Record<SfxName, number>> = { shoot: 0.07, spear: 0.08, fire: 0.1, gun: 0.06, cannon: 0.15, rocket: 0.12, laser: 0.09, railgun: 0.15, hit: 0.05, kill: 0.06 };
 
 /**
  * Tiny synthesized sound effects via Web Audio: no audio files to download,
@@ -97,6 +100,21 @@ class Sfx {
         // A low boom with a rumble.
         this.tone(110, 38, 0.45, 'sine', 0.45);
         this.noise(0.4, 0.3, 600);
+        break;
+      case 'rocket':
+        // A rising whoosh, then the bang.
+        this.tone(300, 900, 0.18, 'sawtooth', 0.08);
+        this.noise(0.3, 0.25, 1400);
+        break;
+      case 'laser':
+        // A short, falling zap.
+        this.tone(1800, 500, 0.09, 'square', 0.07);
+        break;
+      case 'railgun':
+        // A rising whine, then the crack of the slug.
+        this.tone(400, 2400, 0.12, 'sawtooth', 0.06);
+        this.tone(160, 50, 0.3, 'sine', 0.35, 0.12);
+        this.noise(0.15, 0.25, 5000);
         break;
       case 'hit':
         this.tone(180, 90, 0.06, 'triangle', 0.25);

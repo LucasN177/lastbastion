@@ -9,7 +9,7 @@ describe('campaign simulation', () => {
 
   it('finishes the campaign', () => {
     expect(run.finished).toBe(true);
-    expect(run.attempts.length).toBeLessThanOrEqual(30);
+    expect(run.attempts.length).toBeLessThanOrEqual(45);
   });
 
   it('never walls the player: every level falls within a few tries', () => {
@@ -23,7 +23,7 @@ describe('campaign simulation', () => {
     const firstWins = LEVELS.map((level) => run.attempts.find((a) => a.level === level.id && a.won)!);
     expect(firstWins.filter((a) => a.stars === 3).length).toBeLessThanOrEqual(4);
     // The first level of every era is a step up.
-    for (const era of ['stone', 'bronze', 'medieval', 'gunpowder', 'industrial']) {
+    for (const era of ['stone', 'bronze', 'medieval', 'gunpowder', 'industrial', 'modern', 'future']) {
       const opener = LEVELS.find((l) => l.era === era)!;
       expect(firstWins.find((a) => a.level === opener.id)!.stars, opener.id).toBeLessThanOrEqual(2);
     }

@@ -54,8 +54,22 @@ export const ERAS: readonly EraDefinition[] = [
     color: 0x6e6e6e,
     theme: { grass: 0x5d6650, grassDark: 0x4c5442, path: 0x6f6862, pathEdge: 0x4a4541 },
   },
-  { id: 'modern', name: 'Moderne', advanceCost: 8000, color: 0x3c5a3c, theme: GREEN },
-  { id: 'future', name: 'Zukunft', advanceCost: 15000, color: 0x2ad4ff, theme: GREEN },
+  {
+    id: 'modern',
+    name: 'Moderne',
+    advanceCost: 5500,
+    color: 0x3c5a3c,
+    // Dry scrubland and asphalt.
+    theme: { grass: 0x6a6b48, grassDark: 0x585a3b, path: 0x55585a, pathEdge: 0x3a3c3e },
+  },
+  {
+    id: 'future',
+    name: 'Zukunft',
+    advanceCost: 7000,
+    color: 0x2ad4ff,
+    // Blue-grey alloy plates and a pale, glowing roadway.
+    theme: { grass: 0x3a4a54, grassDark: 0x2f3d46, path: 0x8fa3b2, pathEdge: 0x55697a },
+  },
 ];
 
 export function getEra(id: EraId): EraDefinition {

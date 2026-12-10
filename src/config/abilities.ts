@@ -57,6 +57,28 @@ export const ABILITIES: Record<AbilityId, AbilityDefinition> = {
     damageType: 'pierce',
     stun: 0.8,
   },
+  artillery: {
+    id: 'artillery',
+    name: 'Artillerieschlag',
+    description: 'Eine Batterie feuert eine Salve auf das Ziel; die Einschläge werfen alle Gegner um.',
+    era: 'modern',
+    cooldown: 50,
+    radius: 140,
+    damage: 2600,
+    damageType: 'blunt',
+    stun: 1.2,
+  },
+  orbitalLaser: {
+    id: 'orbitalLaser',
+    name: 'Orbitallaser',
+    description: 'Ein Satellit brennt einen Lichtstrahl auf das Ziel; alles darunter steht in Flammen.',
+    era: 'future',
+    cooldown: 55,
+    radius: 115,
+    damage: 6500,
+    damageType: 'fire',
+    burn: { dps: 1100, duration: 4 },
+  },
 };
 
-export const ABILITY_ORDER: readonly AbilityId[] = ['rockfall', 'fireArrows', 'portcullis', 'powderKeg', 'shrapnel'];
+export const ABILITY_ORDER: readonly AbilityId[] = ['rockfall', 'fireArrows', 'portcullis', 'powderKeg', 'shrapnel', 'artillery', 'orbitalLaser'];
