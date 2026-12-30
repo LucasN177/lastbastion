@@ -16,12 +16,12 @@
   },
   "dependencies": {
     "phaser": "^4.2.1",
-    "three": "^0.187.0"
+    "three": "^0.188.0"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@types/node": "^26.6.11",
-    "@types/three": "^0.187.0",
+    "@types/three": "^0.188.0",
     "@vite-pwa/assets-generator": "^2.0.0",
     "eslint": "^10.16.0",
     "globals": "^17.15.0",
